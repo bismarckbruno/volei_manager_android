@@ -14,7 +14,8 @@ Este documento conecta reglas del producto, comportamiento actual y dolores del 
 | **Manejo de racha: modo Descanso** | Al llegar al límite y con al menos dos equipos completos en fila, ganadores descansan una ronda. | Frustración de quienes esperan mucho para entrar. |
 | **Justicia de fila** | La lógica de entrada/permanencia prioriza a quien jugó menos partidos. | Reclamos de baja participación durante la jornada. |
 | **Marcador integrado (uso opcional)** | Se puede llevar marcador en la app, pero no es obligatorio. | Grupos casuales que no quieren registrar cada punto. |
-| **Onboarding para grupos nuevos** | La configuración se destaca antes de iniciar el flujo de juego. | Errores de configuración al inicio de la sesión. |
+| **Onboarding para grupos nuevos** | La configuración se destaca antes de iniciar el flujo de juego, con indicador "Paso X de N". | Errores de configuración al inicio de la sesión. |
+| **Torneos** | Equipos con nombre sorteados por Elo (con ajuste manual), en eliminación directa, todos contra todos o grupos + eliminación; partidos a un set, mejor de 3 o de 5; clasificación FIVB. | Organizar los torneos del grupo sin planillas ni papel. |
 
 ## Privacidad y cuidado social
 
@@ -25,5 +26,5 @@ Este documento conecta reglas del producto, comportamiento actual y dolores del 
 ## Restricciones actuales de alcance
 
 - Aún no hay integración con marcador externo.
-- El foco es la gestión de sesiones recreativas, no la operación completa de torneos oficiales.
+- El foco son los grupos recreativos y los torneos amateur, no la operación de torneos oficiales (sin planilla, arbitraje ni inscripción externa).
 - Las reglas son configurables por grupo, manteniendo el foco en justicia y fluidez.

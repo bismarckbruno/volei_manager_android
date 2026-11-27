@@ -223,6 +223,9 @@ interface VoleiDao {
     @Update
     suspend fun updateTournamentMatches(matches: List<com.bismarck.voleimanager.app.data.model.TournamentMatch>)
 
+    @Delete
+    suspend fun deleteTournamentMatch(match: com.bismarck.voleimanager.app.data.model.TournamentMatch)
+
     // --- GROUP LOGS ---
     @Query("SELECT * FROM group_logs WHERE groupName = :groupName ORDER BY timestamp DESC, id DESC")
     fun getGroupLogsByGroup(groupName: String): Flow<List<com.bismarck.voleimanager.app.data.model.GroupLog>>

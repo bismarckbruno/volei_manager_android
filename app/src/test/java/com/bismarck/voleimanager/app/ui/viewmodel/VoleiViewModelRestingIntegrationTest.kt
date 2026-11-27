@@ -1390,6 +1390,11 @@ internal class FakeVoleiDao : VoleiDao {
         matches.forEach { updateTournamentMatch(it) }
     }
 
+    override suspend fun deleteTournamentMatch(match: TournamentMatch) {
+        tournamentMatches.removeAll { it.id == match.id }
+        emitTournamentMatches()
+    }
+
     override fun getGroupLogsByGroup(groupName: String): Flow<List<GroupLog>> =
         groupLogsFlow.map { list -> list.filter { it.groupName == groupName } }
 

@@ -905,7 +905,15 @@ fun GroupConfigDialog(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(8.dp))
-        GroupType.selectableTypes.forEach { type ->
+        if (initialType.isTournament) {
+            Text(
+                text = stringResource(Res.string.group_type_tournament_locked),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+            Spacer(Modifier.height(4.dp))
+        }
+        GroupType.convertibleTypes(initialType).forEach { type ->
             GroupTypeOptionRow(
                 type = type,
                 selected = groupType == type,
@@ -924,6 +932,7 @@ fun GroupConfigDialog(
             )
         }
 
+        if (groupType.supportsBalancingMode) {
         HorizontalDivider(
             modifier = Modifier.padding(vertical = 16.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
@@ -957,6 +966,7 @@ fun GroupConfigDialog(
                 }
             )
         }
+        }
     }
 
     // Bloco direito: tamanhos/limites (sliders) + interruptores.
@@ -981,6 +991,8 @@ fun GroupConfigDialog(
             valueRange = groupType.minTeamSize.toFloat()..groupType.maxTeamSize.toFloat(),
             steps = (groupType.maxTeamSize - groupType.minTeamSize) - 1
         )
+        // Campeonatos não têm limite de vitórias seguidas (não há "rei da quadra").
+        if (groupType.supportsBalancingMode) {
         Spacer(Modifier.height(16.dp))
 
         TooltipLabelRow(
@@ -1001,6 +1013,7 @@ fun GroupConfigDialog(
             valueRange = 2f..groupType.maxTeamSize.toFloat(),
             steps = groupType.maxTeamSize - 3
         )
+        }
 
         if (SetterSystem.isAvailable(groupType, teamSize.roundToInt())) {
             Spacer(Modifier.height(8.dp))

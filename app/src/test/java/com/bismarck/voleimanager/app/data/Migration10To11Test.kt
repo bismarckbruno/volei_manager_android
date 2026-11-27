@@ -64,13 +64,14 @@ class Migration10To11Test {
                 AppDatabase.MIGRATION_14_15,
                 AppDatabase.MIGRATION_15_16,
                 AppDatabase.MIGRATION_16_17,
-                AppDatabase.MIGRATION_17_18
+                AppDatabase.MIGRATION_17_18,
+                AppDatabase.MIGRATION_18_19
             )
             .build()
 
         try {
             val migratedDb = room.openHelper.writableDatabase
-            assertEquals(18, migratedDb.version)
+            assertEquals(19, migratedDb.version)
 
             migratedDb.query(
                 "SELECT isCloudSynced, cloudGroupId, lastPremiumSwitchAt FROM group_configs WHERE groupName = 'Grupo'"

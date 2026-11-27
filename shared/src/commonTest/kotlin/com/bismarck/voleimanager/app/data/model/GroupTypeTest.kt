@@ -50,11 +50,17 @@ class GroupTypeTest {
     }
 
     @Test
-    fun onlyRecreationalAndFixedPositionsAreSelectable() {
+    fun allTypesAreSelectableAtCreation() {
+        assertEquals(GroupType.entries.toList(), GroupType.selectableTypes)
+    }
+
+    @Test
+    fun convertibleTypesKeepTournamentsLocked() {
         assertEquals(
             listOf(GroupType.RECREATIONAL, GroupType.FIXED_POSITIONS),
-            GroupType.selectableTypes
+            GroupType.convertibleTypes(GroupType.RECREATIONAL)
         )
+        assertEquals(listOf(GroupType.TOURNAMENT_PRO), GroupType.convertibleTypes(GroupType.TOURNAMENT_PRO))
     }
 
     @Test

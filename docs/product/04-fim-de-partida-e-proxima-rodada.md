@@ -112,5 +112,6 @@ flowchart TD
 ## 4.5 Nota: tipos de campeonato
 
 `TOURNAMENT_RECREATIONAL` e `TOURNAMENT_PRO` não têm `balancingMode` (`supportsBalancingMode
-= false`) — não existe "próxima rodada" automática como nos fluxos acima. Esses tipos ainda
-não têm essa parte da engine implementada (ver nota no [`00-indice-dos-fluxogramas.md`](./00-indice-dos-fluxogramas.md)).
+= false`) — não existe "próxima rodada" automática como nos fluxos acima: a ordem dos jogos vem
+da chave/tabela do campeonato (ver [`06-campeonatos.md`](./06-campeonatos.md)). Elo e histórico
+são gravados do mesmo jeito ao fim de cada partida.

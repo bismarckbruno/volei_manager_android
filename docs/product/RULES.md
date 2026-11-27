@@ -14,7 +14,8 @@ This document maps product rules to user pains and expected outcomes.
 | **Streak handling: Rest mode** | When streak limit is hit and there are at least two full teams in queue, winners can rest one round and waiting teams enter. | Queue frustration when many players are waiting. |
 | **Queue fairness** | Entry/stay logic favors players with fewer matches played. | "I barely played today" complaints. |
 | **Scoreboard (optional usage)** | Match score can be tracked in-app but is not mandatory. | Groups that want flexible formality (casual vs. tracked sessions). |
-| **Onboarding flow for new groups** | Configuration is emphasized before starting game flow. | Early-session misconfiguration and rushed starts. |
+| **Onboarding flow for new groups** | Configuration is emphasized before starting game flow, with a "Step X of N" indicator. | Early-session misconfiguration and rushed starts. |
+| **Tournaments** | Named teams drawn by Elo (with manual adjustment), in knockout, round robin or groups + knockout; single-set, best-of-3 or best-of-5 games; FIVB standings. | Running the group's tournaments without spreadsheets or paper. |
 
 ## Privacy and Social Safety Notes
 
@@ -25,5 +26,5 @@ This document maps product rules to user pains and expected outcomes.
 ## Product Constraints (Current Scope)
 
 - No external scoreboard integration yet.
-- Focus is recreational session management, not official tournament operations.
+- Focus is recreational groups and amateur tournaments, not official tournament operations (no scoresheets, referees or external registration).
 - Team and queue behavior are group-configurable but still centered on fairness and flow.

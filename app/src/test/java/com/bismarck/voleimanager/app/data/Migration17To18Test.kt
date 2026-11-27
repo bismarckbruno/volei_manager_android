@@ -64,13 +64,14 @@ class Migration17To18Test {
                 AppDatabase.MIGRATION_14_15,
                 AppDatabase.MIGRATION_15_16,
                 AppDatabase.MIGRATION_16_17,
-                AppDatabase.MIGRATION_17_18
+                AppDatabase.MIGRATION_17_18,
+                AppDatabase.MIGRATION_18_19
             )
             .build()
 
         try {
             val migratedDb = room.openHelper.writableDatabase
-            assertEquals(18, migratedDb.version)
+            assertEquals(19, migratedDb.version)
 
             migratedDb.query("SELECT setterSystem FROM group_configs WHERE groupName = 'Grupo'").use { cursor ->
                 assertTrue(cursor.moveToFirst())

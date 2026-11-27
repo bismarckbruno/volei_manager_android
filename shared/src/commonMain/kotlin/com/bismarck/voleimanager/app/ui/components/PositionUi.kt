@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.filled.SportsVolleyball
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.HorizontalDivider
@@ -102,7 +104,8 @@ fun groupTypeLabel(type: GroupType): String = stringResource(
     when (type) {
         GroupType.RECREATIONAL -> Res.string.group_type_recreational
         GroupType.FIXED_POSITIONS -> Res.string.group_type_fixed_positions
-        GroupType.TOURNAMENT_RECREATIONAL, GroupType.TOURNAMENT_PRO -> Res.string.group_type_fixed_positions
+        GroupType.TOURNAMENT_RECREATIONAL -> Res.string.group_type_tournament_recreational
+        GroupType.TOURNAMENT_PRO -> Res.string.group_type_tournament_pro
     }
 )
 
@@ -112,16 +115,17 @@ fun groupTypeDescription(type: GroupType): String = stringResource(
     when (type) {
         GroupType.RECREATIONAL -> Res.string.group_type_recreational_desc
         GroupType.FIXED_POSITIONS -> Res.string.group_type_fixed_positions_desc
-        GroupType.TOURNAMENT_RECREATIONAL, GroupType.TOURNAMENT_PRO -> Res.string.group_type_fixed_positions_desc
+        GroupType.TOURNAMENT_RECREATIONAL -> Res.string.group_type_tournament_recreational_desc
+        GroupType.TOURNAMENT_PRO -> Res.string.group_type_tournament_pro_desc
     }
 )
 
 /** Ícone representativo do tipo de grupo (usado nas telas de criar grupo e regras do grupo). */
 fun groupTypeIcon(type: GroupType): ImageVector = when (type) {
     GroupType.RECREATIONAL -> Icons.Default.SportsVolleyball
-    GroupType.FIXED_POSITIONS,
-    GroupType.TOURNAMENT_RECREATIONAL,
-    GroupType.TOURNAMENT_PRO -> Icons.Default.GridView
+    GroupType.FIXED_POSITIONS -> Icons.Default.GridView
+    GroupType.TOURNAMENT_RECREATIONAL -> Icons.Default.EmojiEvents
+    GroupType.TOURNAMENT_PRO -> Icons.Default.MilitaryTech
 }
 
 /**

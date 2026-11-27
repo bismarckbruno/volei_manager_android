@@ -9,7 +9,9 @@ import androidx.room.PrimaryKey
 enum class TournamentPhase {
     GROUP_STAGE,
     KNOCKOUT,
-    ROUND_ROBIN;
+    ROUND_ROBIN,
+    /** Disputa de 3º lugar entre os perdedores das semifinais. */
+    THIRD_PLACE;
 
     companion object {
         fun fromStoredValue(value: String?): TournamentPhase? =
@@ -71,5 +73,7 @@ data class TournamentMatch(
     val homeSetsWon: Int? = null,
     val awaySetsWon: Int? = null,
     /** Placar de cada set, serializado como "25-22;23-25;15-12". */
-    val setScores: String? = null
+    val setScores: String? = null,
+    /** Data prevista (`yyyy-MM-dd`) da rodada no calendário Liga; nulo no dia único (DB v19). */
+    val scheduledDate: String? = null
 )

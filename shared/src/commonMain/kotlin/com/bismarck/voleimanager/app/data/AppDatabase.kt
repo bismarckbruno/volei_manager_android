@@ -20,7 +20,7 @@ import kotlin.uuid.Uuid
         com.bismarck.voleimanager.app.data.model.TournamentMatch::class,
         com.bismarck.voleimanager.app.data.model.GroupLog::class
     ],
-    version = 18,
+    version = 19,
     exportSchema = false
 )
 @ConstructedBy(AppDatabaseConstructor::class)
@@ -318,13 +318,30 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(connection: SQLiteConnection) {
+                // Campeonatos (v1): calendário, regras da chave/fase de grupos, assistente de
+                // montagem e participantes escolhidos.
+                connection.execSQL("ALTER TABLE group_configs ADD COLUMN tournamentCalendar TEXT NOT NULL DEFAULT 'SINGLE_DAY'")
+                connection.execSQL("ALTER TABLE group_configs ADD COLUMN thirdPlaceMatch INTEGER NOT NULL DEFAULT 1")
+                connection.execSQL("ALTER TABLE group_configs ADD COLUMN tournamentGroupCount INTEGER NOT NULL DEFAULT 2")
+                connection.execSQL("ALTER TABLE group_configs ADD COLUMN qualifiersPerGroup INTEGER NOT NULL DEFAULT 2")
+                connection.execSQL("ALTER TABLE group_configs ADD COLUMN doubleRoundRobin INTEGER NOT NULL DEFAULT 0")
+                connection.execSQL("ALTER TABLE group_configs ADD COLUMN tournamentSetupStep INTEGER NOT NULL DEFAULT 0")
+                connection.execSQL("ALTER TABLE group_configs ADD COLUMN tournamentParticipantIds TEXT NOT NULL DEFAULT ''")
+                // Grupo (pool) de cada time e data prevista de cada jogo no calendário Liga.
+                connection.execSQL("ALTER TABLE tournament_teams ADD COLUMN poolIndex INTEGER")
+                connection.execSQL("ALTER TABLE tournament_matches ADD COLUMN scheduledDate TEXT")
+            }
+        }
+
         /** Todas as migrações, em ordem — usadas pelo builder de cada plataforma. */
         val ALL_MIGRATIONS: Array<Migration>
             get() = arrayOf(
                 MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
                 MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
                 MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
-                MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18
+                MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19
             )
     }
 }

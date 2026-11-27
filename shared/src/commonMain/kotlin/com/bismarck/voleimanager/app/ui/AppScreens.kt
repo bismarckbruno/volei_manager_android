@@ -122,6 +122,8 @@ fun RemoteHistoryEntry.toMatchHistory(groupName: String): MatchHistory = MatchHi
     teamBScore = teamBScore,
     teamAAverageElo = teamAAverageElo,
     teamBAverageElo = teamBAverageElo,
+    teamALabel = teamALabel,
+    teamBLabel = teamBLabel,
     startTimestamp = startTimestamp,
     endTimestamp = endTimestamp
 )
@@ -2469,7 +2471,7 @@ fun HistoryItem(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Top
                 ) {
-                    Text(stringResource(Res.string.team_a), fontWeight = FontWeight.Bold)
+                    Text(match.teamALabel?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.team_a), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (showScore && hasScore){
                         Box(
                             modifier = Modifier
@@ -2526,7 +2528,7 @@ fun HistoryItem(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Top
                 ) {
-                    Text(stringResource(Res.string.team_b), fontWeight = FontWeight.Bold)
+                    Text(match.teamBLabel?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.team_b), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (showScore && hasScore) {
                         Box(
                             modifier = Modifier

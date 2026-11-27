@@ -43,5 +43,11 @@ data class TournamentTeam(
     val pointsWon: Int = 0,
     val pointsLost: Int = 0,
     /** Pontos de classificação já acumulados (3/2/1/0 no sistema FIVB, ou 3/0 em set único). */
-    val tournamentPoints: Int = 0
-)
+    val tournamentPoints: Int = 0,
+    /** Grupo da fase de grupos (0 = Grupo A, 1 = Grupo B...); nulo fora de GROUPS_KNOCKOUT (DB v19). */
+    val poolIndex: Int? = null
+) {
+    /** Nome exibido: o personalizado, ou "Time <teamKey>" montado pela UI quando nulo. */
+    fun displayName(defaultPrefix: String): String =
+        customName?.takeIf { it.isNotBlank() } ?: "$defaultPrefix $teamKey"
+}

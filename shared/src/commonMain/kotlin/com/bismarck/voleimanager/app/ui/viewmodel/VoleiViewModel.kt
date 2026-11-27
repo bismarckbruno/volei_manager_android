@@ -685,6 +685,28 @@ class VoleiViewModel(
         .flatMapLatest { repository.playersByGroup(it) }
         .stateIn(viewModelScope, screenDataSharing, emptyList())
 
+    /**
+     * Campeonatos (`TOURNAMENT_RECREATIONAL`/`TOURNAMENT_PRO`): montagem, chave/tabela, partidas
+     * em sets, Elo/histórico e sincronização premium. Mora no mesmo `viewModelScope` (não é outro
+     * ViewModel) — ver [TournamentManager].
+     */
+    val tournament = TournamentManager(
+        scope = viewModelScope,
+        repository = repository,
+        cloudSync = cloudSync,
+        strings = strings,
+        config = currentGroupConfig,
+        saveConfig = { cfg ->
+            _currentGroupConfig.value = cfg
+            viewModelScope.launch(ioDispatcher) { repository.saveGroupConfig(cfg) }
+        },
+        groupPlayers = currentGroupPlayers,
+        isLocalAdminAllowed = isLocalDeviceActiveAdmin,
+        isRemoteGroupActive = isRemoteGroupActive,
+        sessionId = localSyncSessionId,
+        showMessage = { showMessage(it) }
+    )
+
     val currentGroupHistory = currentGroupName
         .flatMapLatest { repository.historyByGroup(it) }
         .stateIn(viewModelScope, screenDataSharing, emptyList())
@@ -5088,8 +5110,19 @@ class VoleiViewModel(
                             )
                         } else {
                             performImportWithDedup(safePlayers, safeHistory, safeLogs, emptySet())
+                            // Campeonato: só num grupo novo (sem mescla), já com os ids de jogador
+                            // remapeados por remapCollidingPlayerIdentities (mesma ordem da lista).
+                            val playerIdMap = rawSafePlayers.zip(safePlayers).associate { (old, new) -> old.id to new.id }
+                            importTournamentData(backup, playerIdMap, safeGroupConfig?.groupName ?: safePlayers.firstOrNull()?.groupName)
                             finalizeGroupImport(
-                                groupConfig = safeGroupConfig,
+                                groupConfig = safeGroupConfig?.let { gc ->
+                                    gc.copy(
+                                        tournamentParticipantIds = gc.participantIdSet
+                                            .map { playerIdMap[it] ?: it }
+                                            .sorted()
+                                            .joinToString(",")
+                                    )
+                                },
                                 groupNameFallback = safePlayers.firstOrNull()?.groupName
                                     ?: safeHistory.firstOrNull()?.groupName
                                     ?: safeLogs.firstOrNull()?.groupName
@@ -5347,6 +5380,54 @@ class VoleiViewModel(
             )
         }
         loadGroupConfig(targetGroupName)
+    }
+
+    /**
+     * Restaura times, membros e partidas de campeonato de um backup num grupo recém-importado.
+     * Ids locais (time, partida, jogador) são regerados no insert, então as referências entre
+     * eles (membro → time/jogador, partida → times/origens/vencedor) são remapeadas.
+     */
+    private suspend fun importTournamentData(backup: BackupData, playerIdMap: Map<Int, Int>, groupNameRaw: String?) {
+        val groupName = groupNameRaw?.let { normalizeGroupName(it) }?.takeIf { it.isNotBlank() } ?: return
+        val teams = backup.tournamentTeams.orEmpty()
+        if (teams.isEmpty()) return
+        val teamIdMap = mutableMapOf<Int, Int>()
+        teams.forEach { t ->
+            val newId = repository.insertTournamentTeam(t.copy(id = 0, groupName = groupName)).toInt()
+            teamIdMap[t.id] = newId
+        }
+        val members = backup.tournamentTeamMembers.orEmpty().mapNotNull { m ->
+            val team = teamIdMap[m.teamId] ?: return@mapNotNull null
+            val player = playerIdMap[m.playerId] ?: m.playerId
+            m.copy(id = 0, groupName = groupName, teamId = team, playerId = player)
+        }
+        if (members.isNotEmpty()) repository.insertTournamentTeamMembers(members)
+        val matches = backup.tournamentMatches.orEmpty()
+        val matchIdMap = mutableMapOf<Int, Int>()
+        matches.forEach { m ->
+            val newId = repository.insertTournamentMatch(
+                m.copy(
+                    id = 0,
+                    groupName = groupName,
+                    homeTeamId = m.homeTeamId?.let(teamIdMap::get),
+                    awayTeamId = m.awayTeamId?.let(teamIdMap::get),
+                    winnerTeamId = m.winnerTeamId?.let(teamIdMap::get),
+                    homeSourceMatchId = null,
+                    awaySourceMatchId = null,
+                    matchHistoryId = null
+                )
+            ).toInt()
+            matchIdMap[m.id] = newId
+        }
+        val withSources = repository.getTournamentMatchesByGroupSync(groupName).mapNotNull { inserted ->
+            val original = matches.firstOrNull { matchIdMap[it.id] == inserted.id } ?: return@mapNotNull null
+            if (original.homeSourceMatchId == null && original.awaySourceMatchId == null) return@mapNotNull null
+            inserted.copy(
+                homeSourceMatchId = original.homeSourceMatchId?.let(matchIdMap::get),
+                awaySourceMatchId = original.awaySourceMatchId?.let(matchIdMap::get)
+            )
+        }
+        if (withSources.isNotEmpty()) repository.updateTournamentMatches(withSources)
     }
 
     private suspend fun performImportWithDedup(

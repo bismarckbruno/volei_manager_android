@@ -44,9 +44,9 @@ enum class GroupType {
     val supportsPriority: Boolean
         get() = !usesPositions
 
-    /** Tipos já implementados na UI. Os tipos de campeonato ainda não são ofertáveis. */
+    /** Tipos já implementados na UI (todos, desde a v1 dos campeonatos). */
     val isImplemented: Boolean
-        get() = !isTournament
+        get() = true
 
     /** Garantir jogador na próxima partida só faz sentido fora dos campeonatos. */
     val supportsGuaranteedNextMatch: Boolean
@@ -74,9 +74,16 @@ enum class GroupType {
             return entries.firstOrNull { it.name == value } ?: RECREATIONAL
         }
 
-        /** Tipos que o usuário pode escolher na criação do grupo e no diálogo de regras. */
+        /** Tipos que o usuário pode escolher na criação do grupo (onboarding e CreateGroupDialog). */
         val selectableTypes: List<GroupType>
             get() = entries.filter { it.isImplemented }
+
+        /**
+         * Tipos oferecidos no diálogo de regras de um grupo já existente do tipo [current]: os
+         * campeonatos são imutáveis (só listam a si mesmos) e os demais só convertem entre si.
+         */
+        fun convertibleTypes(current: GroupType): List<GroupType> =
+            selectableTypes.filter { current.canConvertTo(it) }
     }
 }
 
@@ -86,8 +93,30 @@ enum class TournamentFormat {
     ROUND_ROBIN,
     GROUPS_KNOCKOUT;
 
+    /** Tem fase eliminatória (chave). */
+    val hasKnockout: Boolean
+        get() = this != ROUND_ROBIN
+
+    /** Tem tabela de classificação (pontos corridos ou fase de grupos). */
+    val hasStandings: Boolean
+        get() = this != KNOCKOUT
+
     companion object {
         fun fromStoredValue(value: String?): TournamentFormat? =
             entries.firstOrNull { it.name == value }
+    }
+}
+
+/**
+ * Calendário do campeonato: tudo no mesmo dia (jogos numa fila única: Jogo 1, 2, 3...) ou liga
+ * (jogos agrupados por rodada, cada rodada com uma data).
+ */
+enum class TournamentCalendar {
+    SINGLE_DAY,
+    LEAGUE;
+
+    companion object {
+        fun fromStoredValue(value: String?): TournamentCalendar =
+            entries.firstOrNull { it.name == value } ?: SINGLE_DAY
     }
 }

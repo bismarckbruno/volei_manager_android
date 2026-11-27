@@ -14,7 +14,8 @@ Este documento relaciona regras do produto, implementação atual e dores do usu
 | **Tratamento de sequência: modo Descanso** | Ao bater o limite e havendo ao menos dois times completos na fila, vencedores descansam uma rodada. | Frustração de quem espera muito tempo para entrar. |
 | **Justiça na fila** | A lógica de entrada/permanência prioriza quem jogou menos partidas. | Reclamações de baixa participação ao longo do dia. |
 | **Placar integrado (uso opcional)** | O placar pode ser registrado no app, mas não é obrigatório. | Grupos casuais que não querem formalizar cada ponto. |
-| **Onboarding para novos grupos** | Configurações ganham destaque antes do fluxo de início de jogo. | Erros de configuração na abertura da sessão. |
+| **Onboarding para novos grupos** | Configurações ganham destaque antes do fluxo de início de jogo, com indicador "Etapa X de N". | Erros de configuração na abertura da sessão. |
+| **Campeonatos** | Times nomeados sorteados pelo Elo (com ajuste manual), em mata-mata, pontos corridos ou grupos + mata-mata; jogos em set único, melhor de 3 ou de 5; classificação no sistema FIVB. | Organizar torneios do grupo sem planilha nem papel. |
 
 ## Privacidade e segurança social
 
@@ -25,5 +26,5 @@ Este documento relaciona regras do produto, implementação atual e dores do usu
 ## Restrições atuais de escopo
 
 - Ainda não há integração com placar externo.
-- O foco é gestão de sessões recreativas, não operação de torneio oficial completo.
+- O foco é gestão de grupos recreativos e campeonatos amadores, não a operação de torneios oficiais (sem súmula, arbitragem ou inscrição externa).
 - As regras são configuráveis por grupo, mantendo foco em justiça e fluidez.

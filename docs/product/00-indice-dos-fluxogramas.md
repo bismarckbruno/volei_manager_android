@@ -44,10 +44,4 @@ código (o que é esperado nesse caso, não é um erro no arquivo):
 | [`03-formacao-de-times.md`](./03-formacao-de-times.md) | Montagem automática do primeiro jogo, com cenários de 10 a 27 jogadores presentes |
 | [`04-fim-de-partida-e-proxima-rodada.md`](./04-fim-de-partida-e-proxima-rodada.md) | Elo, sequência de vitórias (streak), e os modos **Rebalanceamento** vs **Descanso** |
 | [`05-substituicoes-e-setup-manual.md`](./05-substituicoes-e-setup-manual.md) | Substituição manual de jogador e montagem manual de times |
-
-## Fora de escopo (ainda não implementado no app)
-
-Os tipos de grupo `TOURNAMENT_RECREATIONAL` e `TOURNAMENT_PRO` (campeonatos com múltiplos
-times, chaveamento) já existem no modelo de dados (`GroupType`, `TournamentFormat`,
-`TournamentTeam`, `TournamentMatch`) mas não têm UI/fluxo de jogo implementados — por isso
-não aparecem como seleção em `GroupType.selectableTypes` e não têm diagrama próprio aqui.
+| [`06-campeonatos.md`](./06-campeonatos.md) | Campeonatos: montagem, formatos (mata-mata, pontos corridos, grupos), partida em sets e sincronização |

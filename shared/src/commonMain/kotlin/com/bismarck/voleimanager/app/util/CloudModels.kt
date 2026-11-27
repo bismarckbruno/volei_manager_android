@@ -260,7 +260,10 @@ data class RemoteHistoryEntry(
     val startTimestamp: Long? = null,
     val eloPoints: Double = 0.0,
     val teamAAverageElo: Double? = null,
-    val teamBAverageElo: Double? = null
+    val teamBAverageElo: Double? = null,
+    /** Nome dos times nas partidas de campeonato (nulo no jogo recreativo = "Time A/B"). */
+    val teamALabel: String? = null,
+    val teamBLabel: String? = null
 )
 
 /** Entrada de Elo "enxuta" publicada em `cloudGroups/{id}/eloLogs` — só visível a observadores
@@ -319,3 +322,252 @@ data class GroupVisibility(
     /** Ver [com.bismarck.voleimanager.app.data.model.GroupConfig.activeAdminSince]. */
     val activeAdminSince: Long? = null
 )
+
+// ------------------------------------------------------------------------------------------------
+// Campeonatos (sincronização premium dos tipos TOURNAMENT_*)
+// ------------------------------------------------------------------------------------------------
+
+private fun Map<*, *>.str(key: String): String? = this[key] as? String
+private fun Map<*, *>.int(key: String): Int? = (this[key] as? Number)?.toInt()
+private fun Map<*, *>.long(key: String): Long? = (this[key] as? Number)?.toLong()
+private fun Map<*, *>.bool(key: String): Boolean? = this[key] as? Boolean
+private fun Map<*, *>.list(key: String): List<Map<*, *>> =
+    (this[key] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
+
+/** Regras do campeonato espelhadas para Auxiliar/Espectador (ver `GroupConfig`). */
+data class RemoteTournamentSettings(
+    val format: String? = null,
+    val calendar: String = "SINGLE_DAY",
+    val matchFormat: String = "BO1",
+    val regularSetPoints: Int = 25,
+    val tiebreakSetPoints: Int = 15,
+    val winByTwo: Boolean = true,
+    val thirdPlaceMatch: Boolean = true,
+    val groupCount: Int = 2,
+    val qualifiersPerGroup: Int = 2,
+    val doubleRoundRobin: Boolean = false,
+    val started: Boolean = false,
+    val setupStep: Int = 0
+) {
+    fun toMap(): Map<String, Any?> = mapOf(
+        "format" to format,
+        "calendar" to calendar,
+        "matchFormat" to matchFormat,
+        "regularSetPoints" to regularSetPoints,
+        "tiebreakSetPoints" to tiebreakSetPoints,
+        "winByTwo" to winByTwo,
+        "thirdPlaceMatch" to thirdPlaceMatch,
+        "groupCount" to groupCount,
+        "qualifiersPerGroup" to qualifiersPerGroup,
+        "doubleRoundRobin" to doubleRoundRobin,
+        "started" to started,
+        "setupStep" to setupStep
+    )
+
+    companion object {
+        fun fromMap(map: Map<*, *>): RemoteTournamentSettings = RemoteTournamentSettings(
+            format = map.str("format"),
+            calendar = map.str("calendar") ?: "SINGLE_DAY",
+            matchFormat = map.str("matchFormat") ?: "BO1",
+            regularSetPoints = map.int("regularSetPoints") ?: 25,
+            tiebreakSetPoints = map.int("tiebreakSetPoints") ?: 15,
+            winByTwo = map.bool("winByTwo") ?: true,
+            thirdPlaceMatch = map.bool("thirdPlaceMatch") ?: true,
+            groupCount = map.int("groupCount") ?: 2,
+            qualifiersPerGroup = map.int("qualifiersPerGroup") ?: 2,
+            doubleRoundRobin = map.bool("doubleRoundRobin") ?: false,
+            started = map.bool("started") ?: false,
+            setupStep = map.int("setupStep") ?: 0
+        )
+    }
+}
+
+/** Time de campeonato "enxuto", identificado pelo [teamKey] ("A", "B"...), estável entre aparelhos. */
+data class RemoteTournamentTeam(
+    val teamKey: String = "",
+    val name: String? = null,
+    val seed: Int? = null,
+    val poolIndex: Int? = null,
+    val members: List<RemotePlayerSnapshot> = emptyList()
+) {
+    fun toMap(): Map<String, Any?> = mapOf(
+        "teamKey" to teamKey,
+        "name" to name,
+        "seed" to seed,
+        "poolIndex" to poolIndex,
+        "members" to members.map { it.toMap() }
+    )
+
+    companion object {
+        fun fromMap(map: Map<*, *>): RemoteTournamentTeam = RemoteTournamentTeam(
+            teamKey = map.str("teamKey") ?: "",
+            name = map.str("name"),
+            seed = map.int("seed"),
+            poolIndex = map.int("poolIndex"),
+            members = map.list("members").map(RemotePlayerSnapshot::fromMap)
+        )
+    }
+}
+
+/**
+ * Partida do chaveamento "enxuta". [matchKey] é o id local do organizador como texto (estável
+ * enquanto o campeonato existir); times e origens são referenciados por
+ * [RemoteTournamentTeam.teamKey] e por outro [matchKey], nunca por ids locais de outro aparelho.
+ */
+data class RemoteTournamentMatch(
+    val matchKey: String = "",
+    val phase: String = "KNOCKOUT",
+    val phaseLabel: String? = null,
+    val roundIndex: Int = 0,
+    val orderInRound: Int = 0,
+    val homeTeamKey: String? = null,
+    val awayTeamKey: String? = null,
+    val homeSourceKey: String? = null,
+    val awaySourceKey: String? = null,
+    val homeScore: Int? = null,
+    val awayScore: Int? = null,
+    val homeSetsWon: Int? = null,
+    val awaySetsWon: Int? = null,
+    val setScores: String? = null,
+    val winnerTeamKey: String? = null,
+    val status: String = "PENDING",
+    val scheduledDate: String? = null,
+    val startTimestamp: Long? = null,
+    val endTimestamp: Long? = null,
+    val matchFormat: String? = null
+) {
+    fun toMap(): Map<String, Any?> = mapOf(
+        "matchKey" to matchKey,
+        "phase" to phase,
+        "phaseLabel" to phaseLabel,
+        "roundIndex" to roundIndex,
+        "orderInRound" to orderInRound,
+        "homeTeamKey" to homeTeamKey,
+        "awayTeamKey" to awayTeamKey,
+        "homeSourceKey" to homeSourceKey,
+        "awaySourceKey" to awaySourceKey,
+        "homeScore" to homeScore,
+        "awayScore" to awayScore,
+        "homeSetsWon" to homeSetsWon,
+        "awaySetsWon" to awaySetsWon,
+        "setScores" to setScores,
+        "winnerTeamKey" to winnerTeamKey,
+        "status" to status,
+        "scheduledDate" to scheduledDate,
+        "startTimestamp" to startTimestamp,
+        "endTimestamp" to endTimestamp,
+        "matchFormat" to matchFormat
+    )
+
+    companion object {
+        fun fromMap(map: Map<*, *>): RemoteTournamentMatch = RemoteTournamentMatch(
+            matchKey = map.str("matchKey") ?: "",
+            phase = map.str("phase") ?: "KNOCKOUT",
+            phaseLabel = map.str("phaseLabel"),
+            roundIndex = map.int("roundIndex") ?: 0,
+            orderInRound = map.int("orderInRound") ?: 0,
+            homeTeamKey = map.str("homeTeamKey"),
+            awayTeamKey = map.str("awayTeamKey"),
+            homeSourceKey = map.str("homeSourceKey"),
+            awaySourceKey = map.str("awaySourceKey"),
+            homeScore = map.int("homeScore"),
+            awayScore = map.int("awayScore"),
+            homeSetsWon = map.int("homeSetsWon"),
+            awaySetsWon = map.int("awaySetsWon"),
+            setScores = map.str("setScores"),
+            winnerTeamKey = map.str("winnerTeamKey"),
+            status = map.str("status") ?: "PENDING",
+            scheduledDate = map.str("scheduledDate"),
+            startTimestamp = map.long("startTimestamp"),
+            endTimestamp = map.long("endTimestamp"),
+            matchFormat = map.str("matchFormat")
+        )
+    }
+}
+
+/**
+ * Estado completo do campeonato publicado pelo organizador em
+ * `cloudGroups/{id}/liveState/tournament` (mesmas regras do Firestore de `liveState/current`:
+ * leitura para membros, escrita para organizador/auxiliar). [liveMatchKey] com
+ * [liveHomePoints]/[liveAwayPoints] espelha o set em andamento; os sets já fechados ficam em
+ * [RemoteTournamentMatch.setScores] da própria partida.
+ */
+data class RemoteTournamentState(
+    val groupName: String = "",
+    val settings: RemoteTournamentSettings = RemoteTournamentSettings(),
+    val teams: List<RemoteTournamentTeam> = emptyList(),
+    val matches: List<RemoteTournamentMatch> = emptyList(),
+    val liveMatchKey: String? = null,
+    val liveHomePoints: Int = 0,
+    val liveAwayPoints: Int = 0,
+    val updatedAt: Long = 0L,
+    val writerSessionId: String? = null,
+    /** Último pedido de Auxiliar já atendido (ver [RemoteTournamentRequest.requestId]). */
+    val lastProcessedRequestId: String? = null
+) {
+    fun toMap(): Map<String, Any?> = mapOf(
+        "groupName" to groupName,
+        "settings" to settings.toMap(),
+        "teams" to teams.map { it.toMap() },
+        "matches" to matches.map { it.toMap() },
+        "liveMatchKey" to liveMatchKey,
+        "liveHomePoints" to liveHomePoints,
+        "liveAwayPoints" to liveAwayPoints,
+        "updatedAt" to updatedAt,
+        "writerSessionId" to writerSessionId,
+        "lastProcessedRequestId" to lastProcessedRequestId
+    )
+
+    companion object {
+        fun fromMap(map: Map<*, *>): RemoteTournamentState = RemoteTournamentState(
+            groupName = map.str("groupName") ?: "",
+            settings = (map["settings"] as? Map<*, *>)?.let(RemoteTournamentSettings::fromMap) ?: RemoteTournamentSettings(),
+            teams = map.list("teams").map(RemoteTournamentTeam::fromMap),
+            matches = map.list("matches").map(RemoteTournamentMatch::fromMap),
+            liveMatchKey = map.str("liveMatchKey"),
+            liveHomePoints = map.int("liveHomePoints") ?: 0,
+            liveAwayPoints = map.int("liveAwayPoints") ?: 0,
+            updatedAt = map.long("updatedAt") ?: 0L,
+            writerSessionId = map.str("writerSessionId"),
+            lastProcessedRequestId = map.str("lastProcessedRequestId")
+        )
+    }
+}
+
+/** Ações que um Auxiliar pode pedir ao organizador numa partida de campeonato. */
+enum class TournamentRequestType { START_MATCH, ADJUST_POINTS, CLOSE_SET, CANCEL_MATCH }
+
+/**
+ * Pedido de um Auxiliar remoto, publicado em `cloudGroups/{id}/liveState/tournamentRequest`.
+ * Só o organizador (único com o Room do grupo) aplica as regras do campeonato e grava Elo e
+ * histórico — mesmo padrão de [LiveGameState.pendingFinishWinner] no jogo recreativo.
+ * [side] é "HOME"/"AWAY"; [delta] é usado em [TournamentRequestType.ADJUST_POINTS].
+ */
+data class RemoteTournamentRequest(
+    val requestId: String = "",
+    val type: String = TournamentRequestType.ADJUST_POINTS.name,
+    val matchKey: String? = null,
+    val side: String? = null,
+    val delta: Int = 0,
+    val createdAt: Long = 0L
+) {
+    fun toMap(): Map<String, Any?> = mapOf(
+        "requestId" to requestId,
+        "type" to type,
+        "matchKey" to matchKey,
+        "side" to side,
+        "delta" to delta,
+        "createdAt" to createdAt
+    )
+
+    companion object {
+        fun fromMap(map: Map<*, *>): RemoteTournamentRequest = RemoteTournamentRequest(
+            requestId = map.str("requestId") ?: "",
+            type = map.str("type") ?: TournamentRequestType.ADJUST_POINTS.name,
+            matchKey = map.str("matchKey"),
+            side = map.str("side"),
+            delta = map.int("delta") ?: 0,
+            createdAt = map.long("createdAt") ?: 0L
+        )
+    }
+}

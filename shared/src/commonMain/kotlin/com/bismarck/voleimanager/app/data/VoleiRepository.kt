@@ -169,6 +169,7 @@ class VoleiRepository(private val voleiDao: com.bismarck.voleimanager.app.data.V
     suspend fun insertTournamentMatches(matches: List<com.bismarck.voleimanager.app.data.model.TournamentMatch>) = voleiDao.insertTournamentMatches(matches)
     suspend fun updateTournamentMatch(match: com.bismarck.voleimanager.app.data.model.TournamentMatch) = voleiDao.updateTournamentMatch(match)
     suspend fun updateTournamentMatches(matches: List<com.bismarck.voleimanager.app.data.model.TournamentMatch>) = voleiDao.updateTournamentMatches(matches)
+    suspend fun deleteTournamentMatch(match: com.bismarck.voleimanager.app.data.model.TournamentMatch) = voleiDao.deleteTournamentMatch(match)
 
     // --- Group Logs ---
     fun groupLogsByGroup(groupName: String): Flow<List<com.bismarck.voleimanager.app.data.model.GroupLog>> =

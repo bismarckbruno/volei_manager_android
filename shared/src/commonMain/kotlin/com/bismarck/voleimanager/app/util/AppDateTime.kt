@@ -1,7 +1,10 @@
 package com.bismarck.voleimanager.app.util
 
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -81,6 +84,32 @@ object AppDateTime {
     /** `yyyy-MM-dd` (meia-noite local) → epoch millis. */
     fun parseIsoDate(text: String): Long? =
         isoDateRegex.find(text)?.ints()?.let { (y, m, d) -> build(y, m, d) }
+
+    /** Soma [days] dias a uma data `yyyy-MM-dd` (rodadas da Liga); nulo se a data for inválida. */
+    fun plusDaysIso(isoDate: String, days: Int): String? {
+        val (y, m, d) = isoDateRegex.find(isoDate)?.ints() ?: return null
+        val date = runCatching { LocalDate(y, m, d) }.getOrNull() ?: return null
+        val shifted = date.plus(days, DateTimeUnit.DAY)
+        return "${shifted.year.toString().padStart(4, '0')}-${shifted.month.ordinal.plus(1).pad2()}-${shifted.day.pad2()}"
+    }
+
+    /** Meia-noite UTC (formato do DatePicker do Material 3) → `yyyy-MM-dd`. */
+    fun isoDateFromUtcMillis(millis: Long): String {
+        val d = Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.UTC)
+        return "${d.year.toString().padStart(4, '0')}-${d.month.ordinal.plus(1).pad2()}-${d.day.pad2()}"
+    }
+
+    /** `yyyy-MM-dd` → meia-noite UTC (valor inicial do DatePicker do Material 3). */
+    fun utcMillisFromIsoDate(isoDate: String): Long? {
+        val (y, m, d) = isoDateRegex.find(isoDate)?.ints() ?: return null
+        return runCatching { LocalDate(y, m, d).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds() }.getOrNull()
+    }
+
+    /** `yyyy-MM-dd` → `dd/MM/yyyy` (exibição); devolve o texto original se não reconhecer. */
+    fun isoToDisplayDate(isoDate: String): String {
+        val (y, m, d) = isoDateRegex.find(isoDate)?.ints() ?: return isoDate
+        return "${d.pad2()}/${m.pad2()}/${y.toString().padStart(4, '0')}"
+    }
 
     /** `dd/MM/yyyy HH:mm` → `yyyy-MM-dd` (dia da partida no formato dos logs de Elo). */
     fun matchDateToIsoDay(text: String): String? =

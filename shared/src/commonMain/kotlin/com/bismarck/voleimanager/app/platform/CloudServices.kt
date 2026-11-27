@@ -11,6 +11,8 @@ import com.bismarck.voleimanager.app.util.RedeemedJoinCode
 import com.bismarck.voleimanager.app.util.RegeneratedSpectatorCode
 import com.bismarck.voleimanager.app.util.RemoteEloLogEntry
 import com.bismarck.voleimanager.app.util.RemoteHistoryEntry
+import com.bismarck.voleimanager.app.util.RemoteTournamentRequest
+import com.bismarck.voleimanager.app.util.RemoteTournamentState
 import com.bismarck.voleimanager.app.util.SubscriptionOffer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -86,6 +88,13 @@ interface CloudSyncService {
     fun setActiveAdminDevice(cloudGroupId: String, deviceId: String, since: Long = AppDateTime.nowMillis())
     fun setGroupMeta(cloudGroupId: String, groupType: String, balancingMode: String, teamSize: Int)
     fun setGroupTeamColors(cloudGroupId: String, teamAColorName: String, teamBColorName: String)
+
+    /** Campeonatos: estado completo publicado pelo organizador em `liveState/tournament`. */
+    fun pushTournamentState(cloudGroupId: String, state: RemoteTournamentState)
+    fun observeTournamentState(cloudGroupId: String): Flow<RemoteTournamentState?>
+    /** Campeonatos: pedido de um Auxiliar em `liveState/tournamentRequest` (só o organizador aplica). */
+    fun pushTournamentRequest(cloudGroupId: String, request: RemoteTournamentRequest)
+    fun observeTournamentRequest(cloudGroupId: String): Flow<RemoteTournamentRequest?>
 }
 
 private const val UNAVAILABLE = "Recurso indisponível nesta plataforma."
@@ -149,4 +158,8 @@ object UnavailableCloudSyncService : CloudSyncService {
     override fun setActiveAdminDevice(cloudGroupId: String, deviceId: String, since: Long) {}
     override fun setGroupMeta(cloudGroupId: String, groupType: String, balancingMode: String, teamSize: Int) {}
     override fun setGroupTeamColors(cloudGroupId: String, teamAColorName: String, teamBColorName: String) {}
+    override fun pushTournamentState(cloudGroupId: String, state: RemoteTournamentState) {}
+    override fun observeTournamentState(cloudGroupId: String): Flow<RemoteTournamentState?> = flowOf(null)
+    override fun pushTournamentRequest(cloudGroupId: String, request: RemoteTournamentRequest) {}
+    override fun observeTournamentRequest(cloudGroupId: String): Flow<RemoteTournamentRequest?> = flowOf(null)
 }

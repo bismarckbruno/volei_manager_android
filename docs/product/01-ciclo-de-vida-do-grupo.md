@@ -9,20 +9,26 @@ etapas sequenciais antes de liberar a tela principal do jogo.
 %% fonte: GroupConfig.kt (ONBOARDING_STEP_*) + VoleiViewModel.kt (continueCurrentGroupOnboarding*)
 flowchart TD
     A(["Usuário toca em 'Criar grupo'"]) --> B[ONBOARDING_STEP_GROUP_NAME<br/>define nome do grupo]
-    B --> C[ONBOARDING_STEP_GROUP_TYPE<br/>escolhe tipo: Recreativo ou Posições Fixas]
+    B --> C[ONBOARDING_STEP_GROUP_TYPE<br/>escolhe tipo: Recreativo, Posições Fixas<br/>ou Campeonato recreativo/profissional]
     C --> D{"Tipo suporta modo de balanceamento?"}
-    D -- "sim (sempre,<br/>exceto campeonatos)" --> E[ONBOARDING_STEP_BALANCING_MODE<br/>Rebalancear vs Descansar]
+    D -- "não (campeonatos)" --> F
+    D -- "sim (Recreativo<br/>e Posições Fixas)" --> E[ONBOARDING_STEP_BALANCING_MODE<br/>Rebalancear vs Descansar]
     E --> F[ONBOARDING_STEP_TEAM_SIZE<br/>jogadores por time, padrão 6]
     F --> G{"Tipo suporta prioridade?"}
     G -- "Recreativo: sim" --> H[ONBOARDING_STEP_MIN_PLAYERS<br/>'mín. 1 prioridade por time' on/off]
     G -- "Posições Fixas: não" --> I[mostra 'garantir levantador' em vez disso]
     H --> J[ONBOARDING_STEP_COMPLETE]
     I --> J
-    J --> K(["Tela principal do grupo liberada"])
+    J --> K{"Campeonato?"}
+    K -- não --> L(["Tela principal do grupo liberada"])
+    K -- sim --> M(["Assistente de montagem do campeonato<br/>(ver 06-campeonatos.md)"])
 ```
 
-> Nos tipos de campeonato (fora de escopo/implementação, ver [índice](./00-indice-dos-fluxogramas.md)) este fluxo seria mais
-> curto: sem etapa de modo de balanceamento nem de prioridade.
+Todas as etapas mostram no topo o indicador "Etapa X de N" (`WizardProgress`); a etapa de modo
+de balanceamento só conta nos tipos que a têm.
+
+> Nos tipos de campeonato o fluxo é mais curto (sem modo de balanceamento) e continua no
+> assistente de montagem descrito em [`06-campeonatos.md`](./06-campeonatos.md).
 
 ## 1.2 Conversão de tipo de grupo e mudança de tamanho de time
 

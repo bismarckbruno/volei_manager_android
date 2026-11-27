@@ -136,6 +136,8 @@ import com.bismarck.voleimanager.app.ui.components.assignedPositionTooltip
 import com.bismarck.voleimanager.app.ui.components.RoundedSearchTextField
 import com.bismarck.voleimanager.app.ui.components.SubstitutionDialog
 import com.bismarck.voleimanager.app.ui.components.setterIconRes
+import com.bismarck.voleimanager.app.ui.components.WizardProgress
+import com.bismarck.voleimanager.app.ui.tournament.TournamentHome
 import com.bismarck.voleimanager.app.ui.getDisplayGroupName
 import com.bismarck.voleimanager.app.ui.theme.teamAccentColorFamily
 import com.bismarck.voleimanager.app.ui.viewmodel.MAX_GROUP_NAME_LENGTH
@@ -448,6 +450,13 @@ fun GameScreenContent(
         }
     }
 
+    // Campeonatos: depois do onboarding do grupo, a tela "Jogo" vira o assistente de montagem /
+    // painel do campeonato (o cabeçalho continua o mesmo do app).
+    if (config.type.isTournament && isOnboardingComplete) {
+        TournamentHome(viewModel, isDarkTheme, showElo)
+        return
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = isSetupMode && !isSpectator,
@@ -528,6 +537,14 @@ fun GameScreenContent(
                                 ),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
+                                if (!isOnboardingComplete) {
+                                    item {
+                                        GroupOnboardingProgress(
+                                            step = onboardingStep,
+                                            groupType = if (onboardingStep <= ONBOARDING_STEP_GROUP_TYPE) onboardingGroupType else config.type
+                                        )
+                                    }
+                                }
                                 when (onboardingStep) {
                                     ONBOARDING_STEP_GROUP_NAME -> {
                                         item {
@@ -4132,6 +4149,29 @@ private fun OnboardingBalanceModeRow(
     }
 }
 
+/**
+ * "Etapa X de N" do onboarding de grupo (todos os tipos). A etapa de modo de balanceamento só
+ * conta nos tipos que a têm; nos campeonatos o assistente de montagem segue depois com sua
+ * própria barra.
+ */
+@Composable
+private fun GroupOnboardingProgress(step: Int, groupType: GroupType) {
+    val steps = buildList {
+        add(ONBOARDING_STEP_GROUP_NAME to stringResource(Res.string.onboarding_step_name))
+        add(ONBOARDING_STEP_GROUP_TYPE to stringResource(Res.string.onboarding_step_type))
+        if (groupType.supportsBalancingMode) add(ONBOARDING_STEP_BALANCING_MODE to stringResource(Res.string.onboarding_step_mode))
+        add(ONBOARDING_STEP_TEAM_SIZE to stringResource(Res.string.onboarding_step_team_size))
+        add(ONBOARDING_STEP_MIN_PLAYERS to stringResource(Res.string.onboarding_step_players))
+    }
+    val index = steps.indexOfFirst { it.first == step }.coerceAtLeast(0)
+    WizardProgress(
+        step = index + 1,
+        total = steps.size,
+        label = steps[index].second,
+        modifier = Modifier.padding(top = 8.dp)
+    )
+}
+
 @Composable
 private fun GroupOnboardingTeamSizeCard(
     selectedTeamSize: Int?,
@@ -4158,11 +4198,14 @@ private fun GroupOnboardingTeamSizeCard(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
+            // Campeonatos vão de 2 a 14 (com reservas): quebra em linhas de até 7 opções para os
+            // botões não ficarem estreitos demais.
+            options.chunked(7).forEach { rowOptions ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                options.forEach { teamSize ->
+                rowOptions.forEach { teamSize ->
                     val isSelected = selectedTeamSize == teamSize
                     Card(
                         onClick = { onTeamSizeSelected(teamSize) },
@@ -4184,6 +4227,11 @@ private fun GroupOnboardingTeamSizeCard(
                         }
                     }
                 }
+                // Completa a última linha para os botões manterem a mesma largura.
+                if (options.size > 7) {
+                    repeat(7 - rowOptions.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
             }
             Text(
                 text = stringResource(Res.string.onboarding_team_size_hint),

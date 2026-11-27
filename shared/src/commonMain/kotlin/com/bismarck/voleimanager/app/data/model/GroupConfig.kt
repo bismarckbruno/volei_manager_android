@@ -72,6 +72,14 @@ const val ONBOARDING_STEP_TEAM_SIZE = 3
 const val ONBOARDING_STEP_MIN_PLAYERS = 4
 const val ONBOARDING_STEP_COMPLETE = 5
 
+/** Etapas do assistente de montagem do campeonato (após o onboarding do grupo). */
+const val TOURNAMENT_SETUP_STEP_FORMAT = 0
+const val TOURNAMENT_SETUP_STEP_RULES = 1
+const val TOURNAMENT_SETUP_STEP_PARTICIPANTS = 2
+const val TOURNAMENT_SETUP_STEP_TEAMS = 3
+const val TOURNAMENT_SETUP_STEP_PREVIEW = 4
+const val TOURNAMENT_SETUP_STEP_COUNT = 5
+
 @Serializable
 @Entity(
     tableName = "group_configs",
@@ -204,10 +212,36 @@ data class GroupConfig(
      * Sistema de jogo ([SetterSystem]) dos tipos com posições: 5x1 (padrão) ou 4x2. O 4x2 só vale
      * com 6 ou 7 jogadores por time; veja [twoSetters].
      */
-    val setterSystem: String = SetterSystem.FIVE_ONE.name
+    val setterSystem: String = SetterSystem.FIVE_ONE.name,
+    /** Calendário do campeonato ([TournamentCalendar]): dia único ou liga em rodadas (DB v19). */
+    val tournamentCalendar: String = TournamentCalendar.SINGLE_DAY.name,
+    /** Campeonato com mata-mata: os perdedores das semifinais disputam o 3º lugar. */
+    val thirdPlaceMatch: Boolean = true,
+    /** Número de grupos da fase de grupos ([TournamentFormat.GROUPS_KNOCKOUT]). */
+    val tournamentGroupCount: Int = 2,
+    /** Quantos times de cada grupo avançam para o mata-mata. */
+    val qualifiersPerGroup: Int = 2,
+    /** Pontos corridos / fase de grupos com turno e returno (cada dupla se enfrenta duas vezes). */
+    val doubleRoundRobin: Boolean = false,
+    /**
+     * Etapa atual do assistente de montagem do campeonato (ver `TOURNAMENT_SETUP_STEP_*`), que
+     * roda depois do onboarding do grupo e antes de [tournamentStarted].
+     */
+    val tournamentSetupStep: Int = TOURNAMENT_SETUP_STEP_FORMAT,
+    /** Ids (CSV) dos jogadores que vão participar do campeonato, escolhidos no assistente. */
+    val tournamentParticipantIds: String = ""
 ) {
     val type: GroupType
         get() = GroupType.fromStoredValue(groupType)
+
+    val tournamentFormatOrDefault: TournamentFormat
+        get() = TournamentFormat.fromStoredValue(tournamentFormat) ?: TournamentFormat.GROUPS_KNOCKOUT
+
+    val calendar: TournamentCalendar
+        get() = TournamentCalendar.fromStoredValue(tournamentCalendar)
+
+    val participantIdSet: Set<Int>
+        get() = tournamentParticipantIds.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
 
     /** True quando cada time joga com dois levantadores (4x2): posições fixas e 6–7 jogadores. */
     val twoSetters: Boolean

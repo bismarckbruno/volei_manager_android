@@ -15,6 +15,8 @@ import kotlin.coroutines.resume
 private const val CLOUD_GROUPS_COLLECTION = "cloudGroups"
 private const val LIVE_STATE_COLLECTION = "liveState"
 private const val LIVE_STATE_DOC_ID = "current"
+private const val TOURNAMENT_STATE_DOC_ID = "tournament"
+private const val TOURNAMENT_REQUEST_DOC_ID = "tournamentRequest"
 private const val HISTORY_COLLECTION = "history"
 private const val ELO_LOGS_COLLECTION = "eloLogs"
 private const val FIELD_VISIBILITY = "visibility"
@@ -180,7 +182,9 @@ object CloudSyncManager : com.bismarck.voleimanager.app.platform.CloudSyncServic
                         "startTimestamp" to entry.startTimestamp,
                         "eloPoints" to entry.eloPoints,
                         "teamAAverageElo" to entry.teamAAverageElo,
-                        "teamBAverageElo" to entry.teamBAverageElo
+                        "teamBAverageElo" to entry.teamBAverageElo,
+                        "teamALabel" to entry.teamALabel,
+                        "teamBLabel" to entry.teamBLabel
                     )
                 ).addOnCompleteListener { task ->
                     cont.resume(if (task.isSuccessful) task.result?.id else null)
@@ -287,7 +291,9 @@ object CloudSyncManager : com.bismarck.voleimanager.app.platform.CloudSyncServic
                                 "startTimestamp" to entry.startTimestamp,
                                 "eloPoints" to entry.eloPoints,
                                 "teamAAverageElo" to entry.teamAAverageElo,
-                                "teamBAverageElo" to entry.teamBAverageElo
+                                "teamBAverageElo" to entry.teamBAverageElo,
+                        "teamALabel" to entry.teamALabel,
+                        "teamBLabel" to entry.teamBLabel
                             )
                         )
                     }
@@ -373,7 +379,9 @@ object CloudSyncManager : com.bismarck.voleimanager.app.platform.CloudSyncServic
                             startTimestamp = (doc.get("startTimestamp") as? Number)?.toLong(),
                             eloPoints = (doc.get("eloPoints") as? Number)?.toDouble() ?: 0.0,
                             teamAAverageElo = (doc.get("teamAAverageElo") as? Number)?.toDouble(),
-                            teamBAverageElo = (doc.get("teamBAverageElo") as? Number)?.toDouble()
+                            teamBAverageElo = (doc.get("teamBAverageElo") as? Number)?.toDouble(),
+                            teamALabel = doc.get("teamALabel") as? String,
+                            teamBLabel = doc.get("teamBLabel") as? String
                         )
                     }
                 )
@@ -572,5 +580,61 @@ object CloudSyncManager : com.bismarck.voleimanager.app.platform.CloudSyncServic
                 SetOptions.merge()
             )
             .addOnFailureListener { e -> Log.d(TAG, "Falha ao publicar cores do grupo (best-effort): ${e.message}") }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Campeonatos (TOURNAMENT_RECREATIONAL / TOURNAMENT_PRO)
+    // ---------------------------------------------------------------------------------------
+    // Ficam em documentos irmãos de `liveState/current` — as regras de `liveState/{docId}` em
+    // firestore.rules (leitura para membros, escrita para organizador/auxiliar) já cobrem estes
+    // documentos, e `deleteCloudGroup` apaga a subcoleção inteira junto com o grupo.
+
+    /** Publica o estado completo do campeonato (melhor esforço, sem aguardar o servidor). */
+    override fun pushTournamentState(cloudGroupId: String, state: RemoteTournamentState) {
+        val firestore = firestoreOrNull() ?: return
+        groupDoc(firestore, cloudGroupId)
+            .collection(LIVE_STATE_COLLECTION).document(TOURNAMENT_STATE_DOC_ID)
+            .set(state.toMap())
+            .addOnFailureListener { e -> Log.d(TAG, "Falha ao publicar campeonato (best-effort): ${e.message}") }
+    }
+
+    override fun observeTournamentState(cloudGroupId: String): Flow<RemoteTournamentState?> =
+        observeLiveStateDoc(cloudGroupId, TOURNAMENT_STATE_DOC_ID) { RemoteTournamentState.fromMap(it) }
+
+    /** Publica um pedido de Auxiliar (iniciar/placar/fechar set/cancelar) para o organizador aplicar. */
+    override fun pushTournamentRequest(cloudGroupId: String, request: RemoteTournamentRequest) {
+        val firestore = firestoreOrNull() ?: return
+        groupDoc(firestore, cloudGroupId)
+            .collection(LIVE_STATE_COLLECTION).document(TOURNAMENT_REQUEST_DOC_ID)
+            .set(request.toMap())
+            .addOnFailureListener { e -> Log.d(TAG, "Falha ao publicar pedido do campeonato (best-effort): ${e.message}") }
+    }
+
+    override fun observeTournamentRequest(cloudGroupId: String): Flow<RemoteTournamentRequest?> =
+        observeLiveStateDoc(cloudGroupId, TOURNAMENT_REQUEST_DOC_ID) { RemoteTournamentRequest.fromMap(it) }
+
+    private fun <T> observeLiveStateDoc(
+        cloudGroupId: String,
+        docId: String,
+        parse: (Map<String, Any>) -> T
+    ): Flow<T?> = callbackFlow {
+        val firestore = firestoreOrNull()
+        if (firestore == null) {
+            trySend(null)
+            awaitClose { }
+            return@callbackFlow
+        }
+        val registration = groupDoc(firestore, cloudGroupId)
+            .collection(LIVE_STATE_COLLECTION).document(docId)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.d(TAG, "Falha ao observar liveState/$docId: ${error.message}")
+                    trySend(null)
+                    return@addSnapshotListener
+                }
+                val data = snapshot?.data
+                trySend(data?.let { runCatching { parse(it) }.getOrNull() })
+            }
+        awaitClose { registration.remove() }
     }
 }
