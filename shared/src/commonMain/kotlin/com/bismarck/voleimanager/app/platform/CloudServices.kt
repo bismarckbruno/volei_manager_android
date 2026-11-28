@@ -86,7 +86,7 @@ interface CloudSyncService {
     ): String?
     fun setGroupActiveState(cloudGroupId: String, isActive: Boolean)
     fun setActiveAdminDevice(cloudGroupId: String, deviceId: String, since: Long = AppDateTime.nowMillis())
-    fun setGroupMeta(cloudGroupId: String, groupType: String, balancingMode: String, teamSize: Int)
+    fun setGroupMeta(cloudGroupId: String, groupType: String, balancingMode: String, teamSize: Int, allowShortTeam: Boolean, matchFormat: String)
     fun setGroupTeamColors(cloudGroupId: String, teamAColorName: String, teamBColorName: String)
 
     /** Campeonatos: estado completo publicado pelo organizador em `liveState/tournament`. */
@@ -156,7 +156,7 @@ object UnavailableCloudSyncService : CloudSyncService {
     override suspend fun setGroupVisibility(cloudGroupId: String, shareHistory: Boolean, showElo: Boolean, shareOnlyToday: Boolean): String? = UNAVAILABLE
     override fun setGroupActiveState(cloudGroupId: String, isActive: Boolean) {}
     override fun setActiveAdminDevice(cloudGroupId: String, deviceId: String, since: Long) {}
-    override fun setGroupMeta(cloudGroupId: String, groupType: String, balancingMode: String, teamSize: Int) {}
+    override fun setGroupMeta(cloudGroupId: String, groupType: String, balancingMode: String, teamSize: Int, allowShortTeam: Boolean, matchFormat: String) {}
     override fun setGroupTeamColors(cloudGroupId: String, teamAColorName: String, teamBColorName: String) {}
     override fun pushTournamentState(cloudGroupId: String, state: RemoteTournamentState) {}
     override fun observeTournamentState(cloudGroupId: String): Flow<RemoteTournamentState?> = flowOf(null)

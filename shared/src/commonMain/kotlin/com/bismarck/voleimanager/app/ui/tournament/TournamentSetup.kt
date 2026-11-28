@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +21,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -28,6 +31,8 @@ import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Remove
@@ -87,7 +92,11 @@ import com.bismarck.voleimanager.app.ui.viewmodel.TournamentView
 import com.bismarck.voleimanager.app.ui.viewmodel.VoleiViewModel
 import com.bismarck.voleimanager.app.util.EloCalculator
 import com.bismarck.voleimanager.app.util.TournamentEngine
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+
+/** Etapas do onboarding do grupo (nome e tipo) que vêm antes do assistente do campeonato. */
+internal const val TOURNAMENT_ONBOARDING_OFFSET = 2
 
 internal val WizardCardShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = 38.dp, bottomEnd = 38.dp)
 
@@ -240,6 +249,35 @@ internal fun <T> SegmentedChoice(options: List<Pair<T, String>>, selected: T, on
     }
 }
 
+/**
+ * Ação secundária dentro de um card do assistente. O destaque usa primaryContainer (contrasta com o
+ * surfaceVariant do card, ao contrário do tom "tonal" padrão); a outra ação é contornada.
+ */
+@Composable
+internal fun WizardActionButton(icon: ImageVector, label: String, emphasized: Boolean, onClick: () -> Unit) {
+    val content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label)
+    }
+    if (emphasized) {
+        Button(
+            onClick = onClick,
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            ),
+            content = content
+        )
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            content = content
+        )
+    }
+}
+
 @Composable
 internal fun WizardDivider() {
     HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
@@ -250,7 +288,7 @@ internal fun WizardDivider() {
 // ----------------------------------------------------------------------------------------------
 
 @Composable
-fun TournamentSetupWizard(viewModel: VoleiViewModel, showElo: Boolean) {
+fun TournamentSetupWizard(viewModel: VoleiViewModel, showElo: Boolean, onAddPlayerRequest: () -> Unit = {}) {
     val config by viewModel.currentGroupConfig.collectAsState()
     val view by viewModel.tournament.view.collectAsState()
     val players by viewModel.currentGroupPlayers.collectAsState()
@@ -265,6 +303,15 @@ fun TournamentSetupWizard(viewModel: VoleiViewModel, showElo: Boolean) {
         stringResource(Res.string.tournament_step_preview)
     )
     var editingTeam by remember { mutableStateOf<TournamentTeamView?>(null) }
+    var copyingPlayers by remember { mutableStateOf(false) }
+    val platformActions = com.bismarck.voleimanager.app.ui.platform.LocalPlatformActions.current
+    val selectedNow = players.count { config.participantIdSet.contains(it.id) }
+    // O limite é o nº de times; quem ainda não estava escolhido passa a contar ao virar cabeça.
+    val limitIfSelected = stringResource(Res.string.tournament_captain_limit, TournamentEngine.teamCountFor(selectedNow, config.teamSize))
+    val limitIfNew = stringResource(Res.string.tournament_captain_limit, TournamentEngine.teamCountFor(selectedNow + 1, config.teamSize))
+    if (copyingPlayers) {
+        CopyPlayersFromGroupDialog(tm = tm, showElo = showElo, onDismiss = { copyingPlayers = false })
+    }
 
     editingTeam?.let { team ->
         val current = view.teams.firstOrNull { it.id == team.id } ?: team
@@ -290,17 +337,36 @@ fun TournamentSetupWizard(viewModel: VoleiViewModel, showElo: Boolean) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            WizardProgress(step = step + 1, total = TOURNAMENT_SETUP_STEP_COUNT, label = stepLabels[step])
+            // Continuação do onboarding do grupo (nome e tipo): um passo a passo só, de 7 etapas.
+            WizardProgress(
+                step = TOURNAMENT_ONBOARDING_OFFSET + step + 1,
+                total = TOURNAMENT_ONBOARDING_OFFSET + TOURNAMENT_SETUP_STEP_COUNT,
+                label = stepLabels[step]
+            )
         }
         when (step) {
-            TOURNAMENT_SETUP_STEP_FORMAT -> item { FormatStep(config, onNext = { tm.goToSetupStep(step + 1) }, tm = tm) }
+            TOURNAMENT_SETUP_STEP_FORMAT -> item {
+                FormatStep(
+                    config,
+                    tm = tm,
+                    onBack = { viewModel.returnCurrentGroupOnboardingToGroupTypeStep() },
+                    onNext = { tm.goToSetupStep(step + 1) }
+                )
+            }
             TOURNAMENT_SETUP_STEP_RULES -> item { RulesStep(config, tm = tm, onBack = { tm.goToSetupStep(step - 1) }, onNext = { tm.goToSetupStep(step + 1) }) }
             TOURNAMENT_SETUP_STEP_PARTICIPANTS -> participantsStep(
                 config = config,
                 players = players,
                 showElo = showElo,
                 onToggle = { tm.toggleParticipant(it.id) },
+                onToggleCaptain = { player ->
+                    if (!tm.toggleCaptain(player.id)) {
+                        platformActions.showToast(if (config.participantIdSet.contains(player.id)) limitIfSelected else limitIfNew)
+                    }
+                },
                 onSetAll = { ids, sel -> tm.setParticipants(ids, sel) },
+                onAddPlayer = onAddPlayerRequest,
+                onCopyFromGroup = { copyingPlayers = true },
                 onBack = { tm.goToSetupStep(step - 1) },
                 onNext = {
                     if (view.teams.isEmpty()) tm.drawTeams()
@@ -326,7 +392,7 @@ fun TournamentSetupWizard(viewModel: VoleiViewModel, showElo: Boolean) {
 }
 
 @Composable
-private fun FormatStep(config: GroupConfig, tm: com.bismarck.voleimanager.app.ui.viewmodel.TournamentManager, onNext: () -> Unit) {
+private fun FormatStep(config: GroupConfig, tm: com.bismarck.voleimanager.app.ui.viewmodel.TournamentManager, onBack: () -> Unit, onNext: () -> Unit) {
     val format = config.tournamentFormatOrDefault
     WizardCard {
         WizardQuestion(stringResource(Res.string.tournament_format_question), stringResource(Res.string.tournament_format_hint))
@@ -356,7 +422,7 @@ private fun FormatStep(config: GroupConfig, tm: com.bismarck.voleimanager.app.ui
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        WizardFooter(onBack = null, continueLabel = stringResource(Res.string.continue_word), onContinue = {
+        WizardFooter(onBack = onBack, continueLabel = stringResource(Res.string.continue_word), onContinue = {
             if (config.tournamentFormat == null) tm.setFormat(format)
             onNext()
         })
@@ -442,21 +508,44 @@ private fun androidx.compose.foundation.lazy.LazyListScope.participantsStep(
     players: List<Player>,
     showElo: Boolean,
     onToggle: (Player) -> Unit,
+    onToggleCaptain: (Player) -> Unit,
     onSetAll: (List<Int>, Boolean) -> Unit,
+    onAddPlayer: () -> Unit,
+    onCopyFromGroup: () -> Unit,
     onBack: () -> Unit,
     onNext: () -> Unit
 ) {
     val selected = config.participantIdSet
     val selectedCount = players.count { selected.contains(it.id) }
     val teamCount = TournamentEngine.teamCountFor(selectedCount, config.teamSize)
+    val captains = config.captainIdSet.filter { id -> players.any { it.id == id } && selected.contains(id) }
+    // Quem sobra entra nos times (alguns ficam com um a mais), não vira reserva.
+    val leftover = if (teamCount >= 2) selectedCount - teamCount * config.teamSize else 0
     item {
         WizardCard {
             WizardQuestion(
                 stringResource(Res.string.tournament_players_question),
-                stringResource(Res.string.tournament_players_summary, selectedCount, teamCount, config.teamSize)
+                stringResource(Res.string.tournament_players_summary, selectedCount, teamCount, config.teamSize) +
+                    (if (leftover > 0) " " + pluralStringResource(Res.plurals.tournament_players_leftover, leftover, leftover) else "")
             )
+            if (players.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.Top) {
+                    CaptainBadge(Modifier.padding(top = 2.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(Res.string.tournament_captains_hint, captains.size, teamCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             if (players.isEmpty()) {
-                Text(stringResource(Res.string.to_start_add_players), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.tournament_players_empty_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            // Um botão embaixo do outro: cabe numa linha só mesmo com fonte grande (acessibilidade).
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                WizardActionButton(Icons.Default.PersonAdd, stringResource(Res.string.tournament_new_player), emphasized = true, onClick = onAddPlayer)
+                WizardActionButton(Icons.Default.ContentCopy, stringResource(Res.string.tournament_copy_from_group), emphasized = false, onClick = onCopyFromGroup)
             }
             WizardFooter(
                 onBack = onBack,
@@ -482,13 +571,49 @@ private fun androidx.compose.foundation.lazy.LazyListScope.participantsStep(
             }
         }
         items(players, key = { it.id }) { p ->
-            ParticipantRow(p, selected.contains(p.id), config.type.usesPositions, showElo) { onToggle(p) }
+            ParticipantRow(
+                player = p,
+                selected = selected.contains(p.id),
+                isCaptain = p.id in captains,
+                usesPositions = config.type.usesPositions,
+                showElo = showElo,
+                onClick = { onToggle(p) },
+                onLongClick = { onToggleCaptain(p) }
+            )
         }
     }
 }
 
+/** Selo "C" de cabeça de time (como a braçadeira de capitão). */
 @Composable
-private fun ParticipantRow(player: Player, selected: Boolean, usesPositions: Boolean, showElo: Boolean, onClick: () -> Unit) {
+internal fun CaptainBadge(modifier: Modifier = Modifier) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(18.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.tertiary)
+    ) {
+        Text(
+            "C",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onTertiary
+        )
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun ParticipantRow(
+    player: Player,
+    selected: Boolean,
+    isCaptain: Boolean,
+    usesPositions: Boolean,
+    showElo: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
     val shape = RoundedCornerShape(12.dp)
     Card(
         shape = shape,
@@ -499,13 +624,19 @@ private fun ParticipantRow(player: Player, selected: Boolean, usesPositions: Boo
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).clickable(onClick = onClick).padding(end = 12.dp),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(end = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Checkbox(checked = selected, onCheckedChange = { onClick() })
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(player.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(player.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (isCaptain) {
+                        Spacer(Modifier.width(6.dp))
+                        CaptainBadge()
+                    }
                     if (usesPositions) {
                         PlayerPositionBadges(player, usesPositions = true, modifier = Modifier.padding(start = 6.dp))
                     } else if (player.isPriority) {
@@ -543,17 +674,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.teamsStep(
                 if (showElo && teams.size >= 2) stringResource(Res.string.tournament_teams_elo_spread, EloCalculator.formatElo(eloSpread))
                 else stringResource(Res.string.tournament_teams_hint)
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = onRedraw) {
-                    Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(Res.string.tournament_redraw))
-                }
-                OutlinedButton(onClick = onAddTeam) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(Res.string.tournament_add_team))
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                WizardActionButton(Icons.Default.Shuffle, stringResource(Res.string.tournament_redraw), emphasized = true, onClick = onRedraw)
+                WizardActionButton(Icons.Default.Add, stringResource(Res.string.tournament_add_team), emphasized = false, onClick = onAddTeam)
             }
             WizardFooter(
                 onBack = onBack,
@@ -705,4 +828,98 @@ private fun PreviewStep(view: TournamentView, config: GroupConfig, onBack: () ->
             onContinue = onStart
         )
     }
+}
+
+/**
+ * Copia jogadores de outro grupo para o campeonato: primeiro escolhe o grupo, depois quem vem
+ * (nome, Elo atual, prioridade e posições). Quem já existe aqui com o mesmo nome não é duplicado.
+ */
+@Composable
+internal fun CopyPlayersFromGroupDialog(
+    tm: com.bismarck.voleimanager.app.ui.viewmodel.TournamentManager,
+    showElo: Boolean,
+    onDismiss: () -> Unit
+) {
+    var groups by remember { mutableStateOf<List<String>?>(null) }
+    var sourceGroup by remember { mutableStateOf<String?>(null) }
+    var sourcePlayers by remember { mutableStateOf<List<Player>>(emptyList()) }
+    var checked by remember { mutableStateOf(emptySet<Int>()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { groups = tm.groupsToCopyFrom() }
+    androidx.compose.runtime.LaunchedEffect(sourceGroup) {
+        val g = sourceGroup
+        sourcePlayers = if (g == null) emptyList() else tm.playersOfGroup(g)
+        checked = emptySet()
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                sourceGroup?.let { stringResource(Res.string.tournament_copy_from_named_group, it) }
+                    ?: stringResource(Res.string.tournament_copy_from_group)
+            )
+        },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                val g = sourceGroup
+                if (g == null) {
+                    val list = groups
+                    when {
+                        list == null -> Unit
+                        list.isEmpty() -> Text(stringResource(Res.string.tournament_copy_no_groups), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else -> {
+                            Text(stringResource(Res.string.tournament_copy_choose_group), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            list.forEach { name -> OptionRow(name, selected = false, icon = null, onSelect = { sourceGroup = name }) }
+                        }
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(Res.string.tournament_selected_of, checked.size, sourcePlayers.size),
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.weight(1f)
+                        )
+                        val all = sourcePlayers.isNotEmpty() && checked.size == sourcePlayers.size
+                        TextButton(onClick = { checked = if (all) emptySet() else sourcePlayers.map { it.id }.toSet() }) {
+                            Text(stringResource(if (all) Res.string.tournament_clear_selection else Res.string.tournament_select_all))
+                        }
+                    }
+                    sourcePlayers.forEach { p ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                                checked = if (checked.contains(p.id)) checked - p.id else checked + p.id
+                            },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = checked.contains(p.id), onCheckedChange = {
+                                checked = if (it) checked + p.id else checked - p.id
+                            })
+                            Text(p.name, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (showElo) {
+                                Text(EloCalculator.formatElo(p.elo), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (sourceGroup != null) {
+                Button(
+                    enabled = checked.isNotEmpty(),
+                    onClick = {
+                        tm.copyPlayersFromGroup(sourcePlayers.filter { checked.contains(it.id) })
+                        onDismiss()
+                    }
+                ) { Text(stringResource(Res.string.tournament_copy_n_players, checked.size)) }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { if (sourceGroup != null) sourceGroup = null else onDismiss() }) {
+                Text(
+                    stringResource(if (sourceGroup != null) Res.string.back else Res.string.cancel),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    )
 }

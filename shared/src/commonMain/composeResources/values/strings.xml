@@ -763,7 +763,6 @@
     <string name="tournament_move_from">Now in %1$s</string>
     <string name="tournament_move_player">Move player</string>
     <string name="tournament_move_title">Move %1$s to…</string>
-    <string name="tournament_n_games">%1$d games</string>
     <string name="tournament_n_qualify">%1$d qualify</string>
     <string name="tournament_need_two_teams">You need at least 2 teams with players.</string>
     <string name="tournament_next_match">Next game · Game %1$d</string>
@@ -771,7 +770,7 @@
     <string name="tournament_not_enough_players">Select at least %1$d players to form 2 teams.</string>
     <string name="tournament_open_dashboard">Open tournament panel</string>
     <string name="tournament_players_question">Who will play?</string>
-    <string name="tournament_players_summary">%1$d selected → %2$d teams of %3$d. Extra players stay as reserves.</string>
+    <string name="tournament_players_summary">%1$d selected → %2$d teams of %3$d.</string>
     <string name="tournament_pool_name">Group %1$s</string>
     <string name="tournament_preview_groups_rule">The top %1$d of each group go to the knockout stage.</string>
     <string name="tournament_preview_lock_warning">After starting, format and teams are locked.</string>
@@ -828,4 +827,47 @@
     <string name="tournament_waiting_title">The organizer is setting up the tournament</string>
     <string name="tournament_waiting_desc">Games, bracket and standings will show up here as soon as it starts.</string>
     <string name="tournament_won_set">Won the set</string>
+    <string name="allow_short_team">Allow a team with one player less</string>
+    <string name="allow_short_team_tooltip">When on, a game can start with %3$d players: one team with %1$d and the other with %2$d. Manual setup also accepts a one-player difference. Elo uses each team average, as usual.</string>
+    <string name="short_team_start_hint">Tap Start: one team plays with %1$d and the other with %2$d.</string>
+    <string name="select_equal_or_one_less">Teams can differ by at most 1 player.</string>
+    <string name="onboarding_team_size_seven_rotation_hint">With 7 per team, 6 play on court and the 7th rotates in (or plays as libero).</string>
+    <string name="move_to_other_team">Just move to %1$s (no swap)</string>
+    <string name="tournament_players_empty_hint">Add new players or copy them from another group.</string>
+    <string name="tournament_new_player">New player</string>
+    <string name="tournament_copy_from_group">Copy from group</string>
+    <string name="tournament_copy_from_named_group">Copy from %1$s</string>
+    <string name="tournament_copy_choose_group">Choose the group. Name, current Elo, priority and positions are copied; history stays in the original group.</string>
+    <string name="tournament_copy_no_groups">There are no other groups on this device.</string>
+    <string name="tournament_copy_n_players">Copy %1$d</string>
+    <string name="match_format_title">Match format</string>
+    <string name="match_format_hint">Single set is the default. In best of 3 or 5, the victory button closes the set and the match ends when a team wins 2 or 3 sets.</string>
+    <string name="match_format_needs_score">Best of 3 or 5 needs the scoreboard on; without it each match is a single set.</string>
+    <string name="onboarding_match_format_question">How will the matches be played?</string>
+    <string name="close_set_for_team">Close set %1$d for %2$s?</string>
+    <string name="match_sets_summary">Set %1$d · Sets %2$d × %3$d (first to %4$d)</string>
+    <string name="add_group_title">Add group</string>
+    <string name="add_group_create">Create a new group</string>
+    <string name="add_group_create_desc">From scratch, with your own rules</string>
+    <string name="add_group_join">Join with a code</string>
+    <string name="add_group_join_desc">Follow another admin's group live</string>
+    <string name="add_group_import">Import a backup</string>
+    <string name="add_group_import_desc">.vlz or .json file</string>
+    <string name="tournament_captain">Team captain</string>
+    <string name="tournament_captains_hint">Long-press a player to make them a team captain (%1$d of %2$d). Each team gets at most one, so the strongest players are spread out.</string>
+    <string name="tournament_captain_limit">There can be only %1$d team captains: one per team.</string>
+    <string name="tournament_teams_and_players">Teams and players</string>
+    <string name="tournament_live_edit_hint">Swap players or add someone who arrived late. History and Elo use the team's players when each match ends.</string>
+    <string name="big_score_sets">SETS</string>
+    <plurals name="tournament_n_games">
+        <item quantity="one">%1$d game</item>
+        <item quantity="other">%1$d games</item>
+    </plurals>
+    <plurals name="tournament_players_leftover">
+        <item quantity="one">%1$d player left over: they join one of the teams, which gets one extra.</item>
+        <item quantity="other">%1$d players left over: they are spread across the teams, one extra per team.</item>
+    </plurals>
+    <string name="rest_next_match">Rest next match</string>
+    <string name="remove_rest_next_match">Cancel rest</string>
+    <string name="resting_next_match_label">Resting next match</string>
 </resources>

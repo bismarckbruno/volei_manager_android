@@ -40,6 +40,23 @@ flowchart TD
     F --> G["Lista de garantidos é zerada<br/>assim que a rodada é formada<br/>(efeito de 1 rodada só)"]
 ```
 
+### "Descansar próxima partida"
+
+O inverso da garantia, no mesmo menu (toque longo no jogador), só em Recreativo e Posições
+Fixas: o jogador continua presente, mas fica de fora da **próxima** formação de times.
+
+```mermaid
+%% fonte: VoleiViewModel.kt (toggleRestNextMatchPlayer, runWithRestingNextMatch, _restNextMatchPlayerIds)
+flowchart TD
+    A(["Organizador marca 'Descansar próxima partida'<br/>(tira a garantia, se houver)"]) --> B["Jogador entra em _restNextMatchPlayerIds<br/>e mostra 'Descansa na próxima'"]
+    B --> C{"Sem os que descansam, ainda há<br/>presentes suficientes para começar?"}
+    C -- não --> D["Descanso ignorado:<br/>forma a rodada com todos"]
+    C -- sim --> E["Forma a rodada (1º jogo ou próxima rodada)<br/>sem eles — se estavam em quadra,<br/>saem como se tivessem ido embora"]
+    E --> F["Voltam ao começo da fila,<br/>liberados normalmente"]
+    D --> G(["Marcações zeradas<br/>(efeito de 1 rodada só)"])
+    F --> G
+```
+
 ## 2.3 Quem tem prioridade na fila (contexto para a formação de times)
 
 Antes de montar os times (ver [`03-formacao-de-times.md`](./03-formacao-de-times.md)), vale

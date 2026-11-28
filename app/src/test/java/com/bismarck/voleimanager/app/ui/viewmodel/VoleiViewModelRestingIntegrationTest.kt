@@ -1117,6 +1117,12 @@ internal class FakeVoleiDao : VoleiDao {
     private val groupLogsFlow = MutableStateFlow<List<GroupLog>>(emptyList())
 
     private var nextPlayerId = 1
+
+    /** Como o autoincrement do Room: nunca reaproveita um id já usado por um insert explícito. */
+    private fun nextFreePlayerId(): Int {
+        nextPlayerId = maxOf(nextPlayerId, (players.maxOfOrNull { it.id } ?: 0) + 1)
+        return nextPlayerId++
+    }
     private var nextMatchId = 1
     private var nextLogId = 1
     private var nextTournamentTeamId = 1
@@ -1129,7 +1135,7 @@ internal class FakeVoleiDao : VoleiDao {
         playersFlow.asStateFlow().map { list -> list.filter { it.groupName == groupName } }
 
     override suspend fun insertPlayer(player: Player): Long {
-        val id = if (player.id == 0) nextPlayerId++ else player.id
+        val id = if (player.id == 0) nextFreePlayerId() else player.id
         players.removeAll { it.id == id }
         players.add(player.copy(id = id))
         emitPlayers()
@@ -1138,7 +1144,7 @@ internal class FakeVoleiDao : VoleiDao {
 
     override suspend fun insertPlayers(players: List<Player>) {
         players.forEach { p ->
-            val id = if (p.id == 0) nextPlayerId++ else p.id
+            val id = if (p.id == 0) nextFreePlayerId() else p.id
             if (this.players.none { it.id == id }) {
                 this.players.add(p.copy(id = id))
             }

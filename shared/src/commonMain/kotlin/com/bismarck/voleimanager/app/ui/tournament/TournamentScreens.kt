@@ -57,6 +57,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import com.bismarck.voleimanager.app.ui.platform.PlatformBackHandler
+import com.bismarck.voleimanager.app.ui.platform.LocalPlatformActions
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -96,7 +99,24 @@ import com.bismarck.voleimanager.app.ui.viewmodel.VoleiViewModel
 import com.bismarck.voleimanager.app.util.AppDateTime
 import com.bismarck.voleimanager.app.util.EloCalculator
 import com.bismarck.voleimanager.app.util.TournamentEngine
+import org.jetbrains.compose.resources.pluralStringResource
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import com.bismarck.voleimanager.app.ui.game.SetScoreChip
+import com.bismarck.voleimanager.app.ui.game.SetScoreChipState
 
 // ----------------------------------------------------------------------------------------------
 // Textos compartilhados
@@ -146,14 +166,61 @@ internal fun matchFormatLabel(format: MatchFormat): String = stringResource(
 // ----------------------------------------------------------------------------------------------
 
 @Composable
-fun TournamentHome(viewModel: VoleiViewModel, isDarkTheme: Boolean, showElo: Boolean) {
+fun TournamentHome(
+    viewModel: VoleiViewModel,
+    isDarkTheme: Boolean,
+    showElo: Boolean,
+    onAddPlayerRequest: () -> Unit = {},
+    headerDoubleTapTick: Int = 0
+) {
     val config by viewModel.currentGroupConfig.collectAsState()
     val view by viewModel.tournament.view.collectAsState()
     val isSpectator by viewModel.isSpectatorOfCurrentGroup.collectAsState()
+    val reserves by viewModel.tournament.reserves.collectAsState()
+    val indicators by viewModel.tournament.liveIndicators.collectAsState()
     val isRemote = config.remoteRole != null
+    val tm = viewModel.tournament
+    val canEditTeams = !isRemote && !isSpectator
+
+    // Times e jogadores com o campeonato em andamento: substituições e quem chegou atrasado.
+    var editingTeamId by remember { mutableStateOf<Int?>(null) }
+    var showTeams by remember { mutableStateOf(false) }
+    if (showTeams) {
+        TournamentTeamsSheet(
+            view = view,
+            reserves = reserves,
+            showElo = showElo,
+            canEdit = canEditTeams,
+            onDismiss = { showTeams = false },
+            onEditTeam = { editingTeamId = it.id },
+            onNewPlayer = onAddPlayerRequest
+        )
+    }
+    editingTeamId?.let { id ->
+        val team = view.teams.firstOrNull { it.id == id }
+        if (team == null) {
+            editingTeamId = null
+        } else {
+            TournamentTeamEditSheet(
+                team = team,
+                allTeams = view.teams,
+                reserves = reserves,
+                usesPositions = config.type.usesPositions,
+                showElo = showElo,
+                tournamentStarted = true,
+                onDismiss = { editingTeamId = null },
+                onSave = { name, seed -> tm.updateTeam(team.id, name, seed); editingTeamId = null },
+                onRemovePlayer = { tm.movePlayer(it.id, null) },
+                onAddPlayer = { tm.movePlayer(it.id, team.id) },
+                onMovePlayer = { player, target, swapWith -> tm.movePlayer(player.id, target, swapWith) },
+                onDeleteTeam = {},
+                onNewPlayer = onAddPlayerRequest
+            )
+        }
+    }
 
     when {
-        !view.settings.started && !isRemote -> TournamentSetupWizard(viewModel, showElo)
+        !view.settings.started && !isRemote -> TournamentSetupWizard(viewModel, showElo, onAddPlayerRequest)
         !view.settings.started -> WaitingForOrganizer()
         else -> {
             val live = view.liveMatch
@@ -162,22 +229,65 @@ fun TournamentHome(viewModel: VoleiViewModel, isDarkTheme: Boolean, showElo: Boo
                 TournamentMatchScreen(
                     view = view,
                     match = live,
-                    tm = viewModel.tournament,
+                    tm = tm,
                     isDarkTheme = isDarkTheme,
                     teamAColor = viewModel.effectiveTeamAColor.collectAsState().value,
                     teamBColor = viewModel.effectiveTeamBColor.collectAsState().value,
                     readOnly = isSpectator,
+                    indicators = indicators,
+                    headerDoubleTapTick = headerDoubleTapTick,
+                    onEditTeam = if (canEditTeams) ({ team -> editingTeamId = team.id }) else null,
                     onOpenDashboard = { showDashboard = true }
                 )
             } else {
                 TournamentDashboard(
                     view = view,
-                    tm = viewModel.tournament,
+                    tm = tm,
                     readOnly = isSpectator,
                     isOrganizer = !isRemote,
                     showElo = showElo,
-                    onBackToLiveMatch = if (live != null) ({ showDashboard = false }) else null
+                    onBackToLiveMatch = if (live != null) ({ showDashboard = false }) else null,
+                    onShowTeams = { showTeams = true }
                 )
+            }
+        }
+    }
+}
+
+/** Lista dos times do campeonato em andamento (tocar num time abre a edição) e as reservas. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TournamentTeamsSheet(
+    view: TournamentView,
+    reserves: List<Player>,
+    showElo: Boolean,
+    canEdit: Boolean,
+    onDismiss: () -> Unit,
+    onEditTeam: (TournamentTeamView) -> Unit,
+    onNewPlayer: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, contentWindowInsets = { WindowInsets(0, 0, 0, 0) }) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(stringResource(Res.string.tournament_teams_and_players), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            if (canEdit) {
+                Text(stringResource(Res.string.tournament_live_edit_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                WizardActionButton(Icons.Default.PersonAdd, stringResource(Res.string.tournament_new_player), emphasized = true, onClick = onNewPlayer)
+            }
+            view.teams.forEach { team ->
+                TournamentTeamCard(team, showElo = showElo, onClick = if (canEdit) ({ onEditTeam(team) }) else null)
+            }
+            if (reserves.isNotEmpty()) {
+                Text(
+                    stringResource(Res.string.tournament_reserves, reserves.size),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(reserves.joinToString(", ") { it.name }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -205,7 +315,8 @@ fun TournamentDashboard(
     readOnly: Boolean,
     isOrganizer: Boolean,
     showElo: Boolean,
-    onBackToLiveMatch: (() -> Unit)?
+    onBackToLiveMatch: (() -> Unit)?,
+    onShowTeams: () -> Unit = {}
 ) {
     val tabs = buildList {
         add(DashboardTab.GAMES)
@@ -257,7 +368,7 @@ fun TournamentDashboard(
             }
         }
         when (current) {
-            DashboardTab.GAMES -> GamesTab(view, tm, readOnly, isOrganizer, showElo, onMatchClick, onBackToLiveMatch, onStart = { confirmStart = it })
+            DashboardTab.GAMES -> GamesTab(view, tm, readOnly, isOrganizer, showElo, onMatchClick, onBackToLiveMatch, onStart = { confirmStart = it }, onShowTeams = onShowTeams)
             DashboardTab.BRACKET -> BracketTab(view, onMatchClick)
             DashboardTab.STANDINGS -> StandingsTab(view)
         }
@@ -283,7 +394,8 @@ private fun GamesTab(
     showElo: Boolean,
     onMatchClick: ((TournamentMatch) -> Unit)?,
     onBackToLiveMatch: (() -> Unit)?,
-    onStart: (TournamentMatch) -> Unit
+    onStart: (TournamentMatch) -> Unit,
+    onShowTeams: () -> Unit
 ) {
     val numbers = view.matchNumbers
     val ordered = view.matches.sortedWith(TournamentEngine.matchOrder).filter { it.status != TournamentMatchStatus.BYE.name }
@@ -318,6 +430,9 @@ private fun GamesTab(
         }
         if (readOnly) {
             item { SpectatorBanner() }
+        }
+        item {
+            WizardActionButton(Icons.Default.Groups, stringResource(Res.string.tournament_teams_and_players), emphasized = false, onClick = onShowTeams)
         }
         if (next != null && live.isEmpty()) {
             item {
@@ -356,13 +471,13 @@ private fun GamesTab(
             }
         } else {
             if (pending.isNotEmpty()) {
-                item { SectionHeader(stringResource(Res.string.tournament_queue), stringResource(Res.string.tournament_n_games, pending.size)) }
+                item { SectionHeader(stringResource(Res.string.tournament_queue), pluralStringResource(Res.plurals.tournament_n_games, pending.size, pending.size)) }
                 items(pending, key = { "p-${it.id}" }) { m ->
                     BracketMatchCard(view, m, numbers[m.id], onClick = onMatchClick?.let { { it(m) } })
                 }
             }
             if (finished.isNotEmpty()) {
-                item { SectionHeader(stringResource(Res.string.tournament_finished), stringResource(Res.string.tournament_n_games, finished.size)) }
+                item { SectionHeader(stringResource(Res.string.tournament_finished), pluralStringResource(Res.plurals.tournament_n_games, finished.size, finished.size)) }
                 items(finished, key = { "f-${it.id}" }) { m -> BracketMatchCard(view, m, numbers[m.id], onClick = null) }
             }
         }
@@ -671,6 +786,9 @@ fun TournamentMatchScreen(
     teamAColor: com.bismarck.voleimanager.app.ui.viewmodel.TeamAccentColor,
     teamBColor: com.bismarck.voleimanager.app.ui.viewmodel.TeamAccentColor,
     readOnly: Boolean,
+    indicators: TournamentManager.LiveIndicators = TournamentManager.LiveIndicators(),
+    headerDoubleTapTick: Int = 0,
+    onEditTeam: ((TournamentTeamView) -> Unit)? = null,
     onOpenDashboard: () -> Unit
 ) {
     val format = MatchFormat.fromStoredValue(match.matchFormat ?: view.settings.matchFormat)
@@ -685,9 +803,28 @@ fun TournamentMatchScreen(
     val home = view.team(match.homeTeamId)
     val away = view.team(match.awayTeamId)
     val number = view.matchNumbers[match.id]
+    val homeName = tournamentTeamName(home)
+    val awayName = tournamentTeamName(away)
+    val winLabel = stringResource(if (format == MatchFormat.BO1) Res.string.victory_short else Res.string.tournament_won_set).uppercase()
+
+    // Mesmo comportamento da tela de jogo: VS inverte os lados e o placar grande é só paisagem.
+    var swapped by rememberSaveable(match.id) { mutableStateOf(false) }
+    var showBigScoreboard by rememberSaveable { mutableStateOf(false) }
+    val platformActions = LocalPlatformActions.current
+    DisposableEffect(showBigScoreboard) {
+        if (showBigScoreboard) {
+            platformActions.setLandscapeLocked(true)
+            onDispose { platformActions.setLandscapeLocked(false) }
+        } else {
+            onDispose { }
+        }
+    }
+    PlatformBackHandler(enabled = showBigScoreboard) { showBigScoreboard = false }
+    // Retrato: o "voltar" do celular leva ao painel de jogos (ao vivo, fila e encerrados).
+    PlatformBackHandler(enabled = !showBigScoreboard) { onOpenDashboard() }
 
     confirmClose?.let { side ->
-        val winnerName = tournamentTeamName(if (side == TournamentSide.HOME) home else away)
+        val winnerName = if (side == TournamentSide.HOME) homeName else awayName
         val complete = TournamentEngine.isSetComplete(homePoints, awayPoints, target, view.settings.winByTwo)
         val ahead = if (side == TournamentSide.HOME) homePoints > awayPoints else awayPoints > homePoints
         AlertDialog(
@@ -695,7 +832,7 @@ fun TournamentMatchScreen(
             title = { Text(stringResource(Res.string.tournament_close_set_title, currentSetIndex + 1, winnerName)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("$homePoints – $awayPoints", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("$homeName $homePoints – $awayPoints $awayName", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     if (!ahead) {
                         Text(stringResource(Res.string.tournament_set_score_mismatch), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     } else if (!complete) {
@@ -721,9 +858,161 @@ fun TournamentMatchScreen(
         )
     }
 
+    val homeFamily = teamAccentColorFamily(teamAColor, isDarkTheme)
+    val awayFamily = teamAccentColorFamily(teamBColor, isDarkTheme)
+    val scoreTextColor = if (isDarkTheme) Color.White else Color.Black
+
+    // "Primeiro" = card de cima (retrato) / esquerda (paisagem); o VS troca os lados.
+    val firstSide = if (swapped) TournamentSide.AWAY else TournamentSide.HOME
+    val secondSide = if (swapped) TournamentSide.HOME else TournamentSide.AWAY
+    fun name(side: TournamentSide) = if (side == TournamentSide.HOME) homeName else awayName
+    fun teamOf(side: TournamentSide) = if (side == TournamentSide.HOME) home else away
+    fun family(side: TournamentSide) = if (side == TournamentSide.HOME) homeFamily else awayFamily
+    fun points(side: TournamentSide) = if (side == TournamentSide.HOME) homePoints else awayPoints
+    fun setsOf(side: TournamentSide) = if (side == TournamentSide.HOME) homeSets else awaySets
+
+    // Saque e rotação: mesma lógica do jogo rotativo (borda = sacando/último ponto, ícone = rodar).
+    val canSelectServing = !readOnly && homePoints == 0 && awayPoints == 0
+    val effectiveLastSide = indicators.lastPointSide ?: indicators.servingSide
+    fun showsRotation(side: TournamentSide) = indicators.rotationSide == side
+    fun showsLatest(side: TournamentSide) = !showsRotation(side) && effectiveLastSide == side
+    val rotationTooltips = mapOf(
+        TournamentSide.HOME to stringResource(Res.string.score_rotation_tooltip, homeName),
+        TournamentSide.AWAY to stringResource(Res.string.score_rotation_tooltip, awayName)
+    )
+    val servingTooltips = mapOf(
+        TournamentSide.HOME to stringResource(Res.string.score_serving_tooltip, homeName),
+        TournamentSide.AWAY to stringResource(Res.string.score_serving_tooltip, awayName)
+    )
+    val latestTooltips = mapOf(
+        TournamentSide.HOME to stringResource(Res.string.score_latest_point_tooltip, homeName),
+        TournamentSide.AWAY to stringResource(Res.string.score_latest_point_tooltip, awayName)
+    )
+    val selectServingHint = stringResource(Res.string.score_select_serving_hint)
+    fun tooltip(side: TournamentSide): String? = when {
+        showsRotation(side) -> rotationTooltips[side]
+        showsLatest(side) && indicators.lastPointSide == null -> servingTooltips[side]
+        showsLatest(side) -> latestTooltips[side]
+        canSelectServing && indicators.servingSide == null -> selectServingHint
+        else -> null
+    }
+
+    @Composable
+    fun teamCard(side: TournamentSide, playersFirst: Boolean) {
+        val fam = family(side)
+        com.bismarck.voleimanager.app.ui.game.ActiveTeamCard(
+            name = name(side),
+            shortName = teamOf(side)?.let { "${stringResource(Res.string.tournament_team_prefix)} ${it.key}" } ?: name(side),
+            players = teamOf(side)?.members.orEmpty(),
+            cardColor = fam.colorContainer,
+            buttonColor = fam.color,
+            buttonTextColor = fam.onColor,
+            scoreTextColor = scoreTextColor,
+            streakColor = fam.color,
+            streak = 0,
+            streakTeamId = side.name,
+            showElo = false,
+            showToll = false,
+            targetDate = "",
+            gamesPlayedMap = emptyMap(),
+            rebalancedPlayerIds = emptySet(),
+            autoSelectedLoserPlayerIds = emptySet(),
+            portraitPlayersFirst = playersFirst,
+            score = points(side),
+            showScore = true,
+            showLatestPointBorder = showsLatest(side),
+            showRotationIndicator = showsRotation(side),
+            scoreIndicatorTooltip = tooltip(side),
+            onSelectServing = if (canSelectServing) ({ tm.setServingSide(side) }) else null,
+            autoShowScoreTooltip = canSelectServing && indicators.servingSide == null && side == firstSide,
+            onIncrementScore = { tm.adjustPoints(side, 1) },
+            onDecrementScore = { if (points(side) > 0) tm.adjustPoints(side, -1) },
+            onStreakLongClick = {},
+            onPlayerClick = { teamOf(side)?.let { team -> onEditTeam?.invoke(team) } },
+            onWin = { confirmClose = side },
+            isSpectator = readOnly,
+            showStreak = false,
+            showAvgElo = false,
+            winLabel = winLabel
+        )
+    }
+
+    if (showBigScoreboard) {
+        val first = family(firstSide)
+        val second = family(secondSide)
+        com.bismarck.voleimanager.app.ui.game.BigScoreboardScreen(
+            firstName = name(firstSide),
+            firstCardColor = first.colorContainer,
+            firstBtnColor = first.color,
+            firstBtnTextColor = first.onColor,
+            scoreTextColor = scoreTextColor,
+            firstStreakColor = first.color,
+            firstStreak = 0,
+            firstStreakTeamId = firstSide.name,
+            firstScore = points(firstSide),
+            firstShowLatestPointBorder = showsLatest(firstSide),
+            firstShowRotationIndicator = showsRotation(firstSide),
+            firstScoreTooltip = tooltip(firstSide),
+            onFirstIncrement = { tm.adjustPoints(firstSide, 1) },
+            onFirstDecrement = { if (points(firstSide) > 0) tm.adjustPoints(firstSide, -1) },
+            onFirstWin = { confirmClose = firstSide },
+            secondName = name(secondSide),
+            secondCardColor = second.colorContainer,
+            secondBtnColor = second.color,
+            secondBtnTextColor = second.onColor,
+            secondStreakColor = second.color,
+            secondStreak = 0,
+            secondStreakTeamId = secondSide.name,
+            secondScore = points(secondSide),
+            secondShowLatestPointBorder = showsLatest(secondSide),
+            secondShowRotationIndicator = showsRotation(secondSide),
+            secondScoreTooltip = tooltip(secondSide),
+            onSecondIncrement = { tm.adjustPoints(secondSide, 1) },
+            onSecondDecrement = { if (points(secondSide) > 0) tm.adjustPoints(secondSide, -1) },
+            onSecondWin = { confirmClose = secondSide },
+            onStreakLongClick = {},
+            onSwapTeams = { swapped = !swapped },
+            onBack = { showBigScoreboard = false },
+            isSpectator = readOnly,
+            showStreak = false,
+            winLabel = winLabel,
+            firstSetsWon = if (format != MatchFormat.BO1) setsOf(firstSide) else null,
+            secondSetsWon = if (format != MatchFormat.BO1) setsOf(secondSide) else null
+        )
+        return
+    }
+
+    // Rolagem: fechar um set volta ao topo (faixa de sets mudou); toque duplo no cabeçalho
+    // centraliza o VS, como no jogo rotativo.
+    val scrollState = rememberScrollState()
+    var viewportHeightPx by remember { mutableFloatStateOf(0f) }
+    var viewportTopPx by remember { mutableFloatStateOf(0f) }
+    var vsCenterInContentPx by remember { mutableFloatStateOf(-1f) }
+    var lastSetCount by remember(match.id) { mutableIntStateOf(sets.size) }
+    LaunchedEffect(sets.size) {
+        if (sets.size > lastSetCount) {
+            scrollState.animateScrollTo(0, animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing))
+        }
+        lastSetCount = sets.size
+    }
+    LaunchedEffect(headerDoubleTapTick) {
+        if (headerDoubleTapTick <= 0 || viewportHeightPx <= 0f || vsCenterInContentPx < 0f) return@LaunchedEffect
+        val target = (vsCenterInContentPx - viewportHeightPx / 2f).coerceIn(0f, scrollState.maxValue.toFloat().coerceAtLeast(0f))
+        scrollState.animateScrollTo(
+            target.toInt(),
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+        )
+    }
+
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxSize()
+            .onGloballyPositioned {
+                viewportHeightPx = it.size.height.toFloat()
+                viewportTopPx = it.positionInRoot().y
+            }
+            .verticalScroll(scrollState)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onOpenDashboard) {
@@ -743,8 +1032,10 @@ fun TournamentMatchScreen(
         }
         if (format != MatchFormat.BO1) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                sets.forEachIndexed { i, s -> SetChip(i + 1, "${s.first}–${s.second}", if (s.first > s.second) SetChipState.WON else SetChipState.LOST) }
-                SetChip(currentSetIndex + 1, "$homePoints–$awayPoints", SetChipState.CURRENT)
+                sets.forEachIndexed { i, s ->
+                    SetScoreChip(i + 1, if (s.first > s.second) homeName else awayName, "${s.first}–${s.second}", SetScoreChipState.CLOSED)
+                }
+                SetScoreChip(currentSetIndex + 1, null, "$homePoints–$awayPoints", SetScoreChipState.CURRENT)
             }
         }
         Text(
@@ -752,12 +1043,25 @@ fun TournamentMatchScreen(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        val homeFamily = teamAccentColorFamily(teamAColor, isDarkTheme)
-        val awayFamily = teamAccentColorFamily(teamBColor, isDarkTheme)
-        TournamentTeamPanel(home, homePoints, homeFamily, isDarkTheme, readOnly, onDelta = { tm.adjustPoints(TournamentSide.HOME, it) }, onCloseSet = { confirmClose = TournamentSide.HOME })
-        TournamentTeamPanel(away, awayPoints, awayFamily, isDarkTheme, readOnly, onDelta = { tm.adjustPoints(TournamentSide.AWAY, it) }, onCloseSet = { confirmClose = TournamentSide.AWAY })
+        teamCard(firstSide, playersFirst = true)
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.width(64.dp))
+            Spacer(Modifier.weight(1f))
+            com.bismarck.voleimanager.app.ui.game.VsSwapButton(
+                isLandscape = false,
+                modifier = Modifier.onGloballyPositioned {
+                    vsCenterInContentPx = it.positionInRoot().y - viewportTopPx + scrollState.value + it.size.height / 2f
+                }
+            ) { swapped = !swapped }
+            Spacer(Modifier.weight(1f))
+            com.bismarck.voleimanager.app.ui.game.BigScoreboardToggleButton(
+                isBack = false,
+                modifier = Modifier.padding(end = 16.dp)
+            ) { showBigScoreboard = true }
+        }
+        teamCard(secondSide, playersFirst = false)
         if (!readOnly) {
-            TextButton(onClick = { confirmCancel = true }, modifier = Modifier.fillMaxWidth()) {
+            TextButton(onClick = { confirmCancel = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Text(stringResource(Res.string.cancel_match), color = MaterialTheme.colorScheme.error)
             }
         }
@@ -765,87 +1069,6 @@ fun TournamentMatchScreen(
     }
 }
 
-private enum class SetChipState { WON, LOST, CURRENT }
-
-@Composable
-private fun SetChip(setNumber: Int, score: String, state: SetChipState) {
-    val (bg, fg) = when (state) {
-        SetChipState.WON -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        SetChipState.LOST -> MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurfaceVariant
-        SetChipState.CURRENT -> Color.Transparent to MaterialTheme.colorScheme.primary
-    }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(bg)
-            .then(if (state == SetChipState.CURRENT) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)) else Modifier)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-    ) {
-        Text(stringResource(Res.string.tournament_set_n, setNumber).uppercase(), style = MaterialTheme.typography.labelSmall, color = fg)
-        Text(score, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = fg)
-    }
-}
-
-/** Card do time na partida do campeonato: mesma linguagem do card de time do jogo recreativo. */
-@Composable
-private fun TournamentTeamPanel(
-    team: TournamentTeamView?,
-    points: Int,
-    family: ColorFamily,
-    isDarkTheme: Boolean,
-    readOnly: Boolean,
-    onDelta: (Int) -> Unit,
-    onCloseSet: () -> Unit
-) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(family.colorContainer),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Color.Black.copy(alpha = if (isDarkTheme) 0.10f else 0.07f)).padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(tournamentTeamName(team), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = family.color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clip(CircleShape).background(family.color.copy(alpha = 0.1f))
-            ) {
-                if (!readOnly) {
-                    RepeatingScoreButton(onClick = { onDelta(-1) }, canRepeat = { points > 0 }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Default.Remove, contentDescription = stringResource(Res.string.decrease_score), tint = family.color)
-                    }
-                }
-                Text(
-                    points.toString(),
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = family.onColorContainer,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.width(72.dp).padding(vertical = if (readOnly) 8.dp else 0.dp)
-                )
-                if (!readOnly) {
-                    RepeatingScoreButton(onClick = { onDelta(1) }, canRepeat = { points < 99 }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Default.Add, contentDescription = stringResource(Res.string.increase_score), tint = family.color)
-                    }
-                }
-            }
-            if (!readOnly) {
-                Button(
-                    onClick = onCloseSet,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = family.color)
-                ) { Text(stringResource(Res.string.tournament_won_set).uppercase(), fontWeight = FontWeight.Bold, color = family.onColor) }
-            }
-        }
-        Column(Modifier.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            team?.members?.forEach { p ->
-                Text(p.name, style = MaterialTheme.typography.bodyLarge, color = family.onColorContainer)
-            }
-        }
-    }
-}
 
 // ----------------------------------------------------------------------------------------------
 // Edição de time (folha inferior)
@@ -865,7 +1088,8 @@ fun TournamentTeamEditSheet(
     onRemovePlayer: (Player) -> Unit,
     onAddPlayer: (Player) -> Unit,
     onMovePlayer: (Player, Int, Int?) -> Unit,
-    onDeleteTeam: () -> Unit
+    onDeleteTeam: () -> Unit,
+    onNewPlayer: (() -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var name by remember(team.id) { mutableStateOf(team.customName.orEmpty()) }
@@ -889,6 +1113,14 @@ fun TournamentTeamEditSheet(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     if (reserves.isEmpty()) Text(stringResource(Res.string.tournament_no_reserves), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (onNewPlayer != null) {
+                        Spacer(Modifier.height(8.dp))
+                        WizardActionButton(Icons.Default.PersonAdd, stringResource(Res.string.tournament_new_player), emphasized = true) {
+                            addingFromReserves = false
+                            onNewPlayer()
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
                     reserves.forEach { p ->
                         Text(
                             p.name,
@@ -902,9 +1134,9 @@ fun TournamentTeamEditSheet(
         )
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, contentWindowInsets = { WindowInsets(0, 0, 0, 0) }) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(horizontal = 24.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(stringResource(Res.string.tournament_edit_team), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -912,6 +1144,7 @@ fun TournamentTeamEditSheet(
                 value = name,
                 onValueChange = { name = it.take(TournamentManager.MAX_TOURNAMENT_TEAM_NAME_LENGTH) },
                 label = { Text(stringResource(Res.string.tournament_team_name)) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 placeholder = { Text("${stringResource(Res.string.tournament_team_prefix)} ${team.key}") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -936,7 +1169,7 @@ fun TournamentTeamEditSheet(
                     Text(p.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (usesPositions) PlayerPositionBadges(p, usesPositions = true, modifier = Modifier.padding(end = 4.dp))
                     if (showElo) Text(EloCalculator.formatElo(p.elo), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (!tournamentStarted) {
+                    run {
                         IconButton(onClick = { moving = p }) {
                             Icon(Icons.Default.SwapHoriz, contentDescription = stringResource(Res.string.tournament_move_player), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -946,9 +1179,9 @@ fun TournamentTeamEditSheet(
                     }
                 }
             }
-            if (!tournamentStarted) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { addingFromReserves = true }) { Text(stringResource(Res.string.tournament_add_player)) }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                WizardActionButton(Icons.Default.PersonAdd, stringResource(Res.string.tournament_add_player), emphasized = false) { addingFromReserves = true }
+                if (!tournamentStarted) {
                     TextButton(onClick = onDeleteTeam) { Text(stringResource(Res.string.tournament_delete_team), color = MaterialTheme.colorScheme.error) }
                 }
             }

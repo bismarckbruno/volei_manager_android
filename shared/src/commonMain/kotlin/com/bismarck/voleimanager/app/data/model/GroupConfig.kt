@@ -229,10 +229,29 @@ data class GroupConfig(
      */
     val tournamentSetupStep: Int = TOURNAMENT_SETUP_STEP_FORMAT,
     /** Ids (CSV) dos jogadores que vão participar do campeonato, escolhidos no assistente. */
-    val tournamentParticipantIds: String = ""
+    val tournamentParticipantIds: String = "",
+    /**
+     * Permite começar/montar uma partida com um time de [teamSize] e outro de [teamSize] − 1
+     * (ex.: 6×5 com 11 presentes), em vez de exigir `2 × teamSize`. Desligado por padrão; só vale
+     * nos tipos não-campeonato (ver [allowsShortTeam]). DB v20.
+     */
+    val allowShortTeam: Boolean = false,
+    /**
+     * Ids (CSV) dos "cabeças de time" do campeonato: participantes marcados (toque longo) que o
+     * sorteio coloca no máximo um por time, para espalhar quem é muito habilidoso. DB v21.
+     */
+    val tournamentCaptainIds: String = ""
 ) {
     val type: GroupType
         get() = GroupType.fromStoredValue(groupType)
+
+    /** Time com um a menos efetivamente liberado (opção ligada e tipo de jogo rotativo). */
+    val allowsShortTeam: Boolean
+        get() = allowShortTeam && !type.isTournament && teamSize > type.minTeamSize
+
+    /** Presentes necessários para começar uma partida: `2N`, ou `2N − 1` com [allowsShortTeam]. */
+    val minPlayersToStart: Int
+        get() = if (allowsShortTeam) teamSize * 2 - 1 else teamSize * 2
 
     val tournamentFormatOrDefault: TournamentFormat
         get() = TournamentFormat.fromStoredValue(tournamentFormat) ?: TournamentFormat.GROUPS_KNOCKOUT
@@ -243,10 +262,21 @@ data class GroupConfig(
     val participantIdSet: Set<Int>
         get() = tournamentParticipantIds.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
 
+    val captainIdSet: Set<Int>
+        get() = tournamentCaptainIds.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
+
     /** True quando cada time joga com dois levantadores (4x2): posições fixas e 6–7 jogadores. */
     val twoSetters: Boolean
         get() = SetterSystem.isTwoSetters(type, teamSize, setterSystem)
 
     val format: MatchFormat
         get() = MatchFormat.fromStoredValue(matchFormat)
+
+    /**
+     * Jogo rotativo (Recreativo/Posições Fixas) em melhor de 3/5: o botão de vitória fecha sets e
+     * a partida termina ao atingir [MatchFormat.setsToWin]. Exige o placar ligado — sem placar
+     * não há como contar sets, então a partida volta a ser de set único.
+     */
+    val usesSets: Boolean
+        get() = !type.isTournament && scoreEnabled && format != MatchFormat.BO1
 }

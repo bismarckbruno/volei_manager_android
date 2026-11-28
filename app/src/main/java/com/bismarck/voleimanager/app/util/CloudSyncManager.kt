@@ -26,6 +26,8 @@ private const val FIELD_SHARE_ONLY_TODAY = "shareOnlyTodayHistory"
 private const val FIELD_GROUP_TYPE = "groupType"
 private const val FIELD_BALANCING_MODE = "balancingMode"
 private const val FIELD_TEAM_SIZE = "teamSize"
+private const val FIELD_ALLOW_SHORT_TEAM = "allowShortTeam"
+private const val FIELD_MATCH_FORMAT = "matchFormat"
 private const val FIELD_IS_ACTIVE = "isActive"
 private const val FIELD_TEAM_A_COLOR = "teamAColorName"
 private const val FIELD_TEAM_B_COLOR = "teamBColorName"
@@ -150,7 +152,8 @@ object CloudSyncManager : com.bismarck.voleimanager.app.platform.CloudSyncServic
                                 ?.toMap().orEmpty(),
                             compositionIncomplete = data["compositionIncomplete"] as? Boolean ?: false,
                             hasPreviousMatch = data["hasPreviousMatch"] as? Boolean ?: false,
-                            lastWinners = (data["lastWinners"] as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.let(RemotePlayerSnapshot::fromMap) }.orEmpty()
+                            lastWinners = (data["lastWinners"] as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.let(RemotePlayerSnapshot::fromMap) }.orEmpty(),
+                            setScores = data["setScores"] as? String
                         )
                     )
                 }
@@ -471,6 +474,8 @@ object CloudSyncManager : com.bismarck.voleimanager.app.platform.CloudSyncServic
                             groupType = groupType,
                             balancingMode = balancingMode,
                             teamSize = teamSize,
+                            allowShortTeam = snapshot?.get(FIELD_ALLOW_SHORT_TEAM) as? Boolean,
+                            matchFormat = snapshot?.getString(FIELD_MATCH_FORMAT),
                             teamAColorName = teamAColorName,
                             teamBColorName = teamBColorName,
                             isActive = isActive ?: true,
@@ -552,14 +557,16 @@ object CloudSyncManager : com.bismarck.voleimanager.app.platform.CloudSyncServic
      *  de [cloudGroupId] (melhor esforço, permitido a organizador/auxiliar — nenhum destes campos
      *  é sensível em `onlyTouchesClientEditableFields()` em firestore.rules). Usado para manter os
      *  ícones do cabeçalho sincronizados entre organizador/auxiliar/espectador. */
-    override fun setGroupMeta(cloudGroupId: String, groupType: String, balancingMode: String, teamSize: Int) {
+    override fun setGroupMeta(cloudGroupId: String, groupType: String, balancingMode: String, teamSize: Int, allowShortTeam: Boolean, matchFormat: String) {
         val firestore = firestoreOrNull() ?: return
         groupDoc(firestore, cloudGroupId)
             .set(
                 mapOf(
                     FIELD_GROUP_TYPE to groupType,
                     FIELD_BALANCING_MODE to balancingMode,
-                    FIELD_TEAM_SIZE to teamSize
+                    FIELD_TEAM_SIZE to teamSize,
+                    FIELD_ALLOW_SHORT_TEAM to allowShortTeam,
+                    FIELD_MATCH_FORMAT to matchFormat
                 ),
                 SetOptions.merge()
             )

@@ -763,7 +763,6 @@
     <string name="tournament_move_from">Ahora en %1$s</string>
     <string name="tournament_move_player">Mover jugador</string>
     <string name="tournament_move_title">Mover a %1$s a…</string>
-    <string name="tournament_n_games">%1$d partidos</string>
     <string name="tournament_n_qualify">%1$d clasifican</string>
     <string name="tournament_need_two_teams">Se necesitan al menos 2 equipos con jugadores.</string>
     <string name="tournament_next_match">Próximo partido · Partido %1$d</string>
@@ -771,7 +770,7 @@
     <string name="tournament_not_enough_players">Selecciona al menos %1$d jugadores para formar 2 equipos.</string>
     <string name="tournament_open_dashboard">Abrir panel del torneo</string>
     <string name="tournament_players_question">¿Quién va a jugar?</string>
-    <string name="tournament_players_summary">%1$d seleccionados → %2$d equipos de %3$d. Los que sobren quedan como suplentes.</string>
+    <string name="tournament_players_summary">%1$d seleccionados → %2$d equipos de %3$d.</string>
     <string name="tournament_pool_name">Grupo %1$s</string>
     <string name="tournament_preview_groups_rule">Los %1$d primeros de cada grupo pasan a la eliminación.</string>
     <string name="tournament_preview_lock_warning">Después de iniciar, el formato y los equipos quedan bloqueados.</string>
@@ -828,4 +827,47 @@
     <string name="tournament_waiting_title">El organizador está armando el torneo</string>
     <string name="tournament_waiting_desc">Partidos, llave y clasificación aparecerán aquí en cuanto empiece.</string>
     <string name="tournament_won_set">Ganó el set</string>
+    <string name="allow_short_team">Permitir equipo con uno menos</string>
+    <string name="allow_short_team_tooltip">Activado, el partido puede empezar con %3$d jugadores: un equipo con %1$d y el otro con %2$d. El armado manual también acepta 1 jugador de diferencia. El Elo usa el promedio de cada equipo, como siempre.</string>
+    <string name="short_team_start_hint">Toca Iniciar: un equipo juega con %1$d y el otro con %2$d.</string>
+    <string name="select_equal_or_one_less">Los equipos pueden tener como máximo 1 jugador de diferencia.</string>
+    <string name="onboarding_team_size_seven_rotation_hint">Con 7 por equipo, 6 juegan en cancha y el 7.º entra en la rotación (o juega de líbero).</string>
+    <string name="move_to_other_team">Solo pasar al %1$s (sin cambio)</string>
+    <string name="tournament_players_empty_hint">Registra jugadores nuevos o cópialos de otro grupo.</string>
+    <string name="tournament_new_player">Nuevo jugador</string>
+    <string name="tournament_copy_from_group">Copiar de grupo</string>
+    <string name="tournament_copy_from_named_group">Copiar de %1$s</string>
+    <string name="tournament_copy_choose_group">Elige el grupo. Se copian nombre, Elo actual, prioridad y posiciones; el historial queda en el grupo de origen.</string>
+    <string name="tournament_copy_no_groups">No hay otros grupos en este dispositivo.</string>
+    <string name="tournament_copy_n_players">Copiar %1$d</string>
+    <string name="match_format_title">Formato del partido</string>
+    <string name="match_format_hint">Set único es el predeterminado. En mejor de 3 o de 5, el botón de victoria cierra el set y el partido termina cuando un equipo gana 2 o 3 sets.</string>
+    <string name="match_format_needs_score">Mejor de 3 o de 5 necesita el marcador activado; sin él cada partido es a un set.</string>
+    <string name="onboarding_match_format_question">¿Cómo serán los partidos?</string>
+    <string name="close_set_for_team">¿Cerrar el set %1$d para el %2$s?</string>
+    <string name="match_sets_summary">Set %1$d · Sets %2$d × %3$d (gana quien haga %4$d)</string>
+    <string name="add_group_title">Añadir grupo</string>
+    <string name="add_group_create">Crear grupo nuevo</string>
+    <string name="add_group_create_desc">Desde cero, con tus reglas</string>
+    <string name="add_group_join">Entrar con código</string>
+    <string name="add_group_join_desc">Sigue en vivo el grupo de otro admin</string>
+    <string name="add_group_import">Importar copia</string>
+    <string name="add_group_import_desc">Archivo .vlz o .json</string>
+    <string name="tournament_captain">Cabeza de equipo</string>
+    <string name="tournament_captains_hint">Mantén pulsado un jugador para marcarlo como cabeza de equipo (%1$d de %2$d). Cada equipo tiene como máximo uno, para repartir a los más fuertes.</string>
+    <string name="tournament_captain_limit">Solo caben %1$d cabezas de equipo: uno por equipo.</string>
+    <string name="tournament_teams_and_players">Equipos y jugadores</string>
+    <string name="tournament_live_edit_hint">Cambia jugadores o añade a quien llegó tarde. El historial y el Elo usan los jugadores del equipo al final de cada partido.</string>
+    <string name="big_score_sets">SETS</string>
+    <plurals name="tournament_n_games">
+        <item quantity="one">%1$d partido</item>
+        <item quantity="other">%1$d partidos</item>
+    </plurals>
+    <plurals name="tournament_players_leftover">
+        <item quantity="one">Sobra %1$d jugador: entra en uno de los equipos, que queda con uno más.</item>
+        <item quantity="other">Sobran %1$d jugadores: se reparten entre los equipos, uno más en cada uno.</item>
+    </plurals>
+    <string name="rest_next_match">Descansar el próximo partido</string>
+    <string name="remove_rest_next_match">Cancelar descanso</string>
+    <string name="resting_next_match_label">Descansa en el próximo</string>
 </resources>

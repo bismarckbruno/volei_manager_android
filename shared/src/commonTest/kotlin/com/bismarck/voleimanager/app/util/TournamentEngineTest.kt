@@ -41,6 +41,35 @@ class TournamentEngineTest {
     }
 
     @Test
+    fun drawBalancedTeams_placesAtMostOneCaptainPerTeam() {
+        // Os 4 mais fortes são cabeças: sem eles marcados, dois poderiam cair juntos.
+        val players = (1..16).map { player(it, 1000.0 + it * 20) }
+        val captains = setOf(13, 14, 15, 16)
+        repeat(10) { seed ->
+            val teams = TournamentEngine.drawBalancedTeams(players, 4, usesPositions = false, usePriority = false, captainIds = captains, random = Random(seed))
+            teams.forEach { team -> assertEquals(1, team.count { it.id in captains }) }
+            assertEquals(16, teams.sumOf { it.size })
+        }
+    }
+
+    @Test
+    fun drawBalancedTeams_captainSetterCountsAsTheTeamSetter() {
+        // Um cabeça é levantador: os outros 2 levantadores vão para os times sem levantador.
+        val captainSetter = player(1, 1600.0, position = PlayerPosition.SETTER)
+        val setters = (2..3).map { player(it, 1300.0, position = PlayerPosition.SETTER) }
+        val captains = listOf(player(4, 1550.0), player(5, 1500.0))
+        val others = (6..12).map { player(it, 1200.0) }
+        val teams = TournamentEngine.drawBalancedTeams(
+            listOf(captainSetter) + setters + captains + others, 3,
+            usesPositions = true, usePriority = false, captainIds = setOf(1, 4, 5), random = Random(4)
+        )
+        teams.forEach { team ->
+            assertEquals(1, team.count { it.preferredPosition == PlayerPosition.SETTER.name })
+            assertEquals(1, team.count { it.id in setOf(1, 4, 5) })
+        }
+    }
+
+    @Test
     fun drawBalancedTeams_extraPlayersBecomeReserves() {
         val players = (1..14).map { player(it, 1200.0) }
         val teams = TournamentEngine.drawBalancedTeams(players, 2, usesPositions = false, usePriority = true, random = Random(3))

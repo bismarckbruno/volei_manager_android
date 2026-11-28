@@ -763,7 +763,6 @@
     <string name="tournament_move_from">Hoje em %1$s</string>
     <string name="tournament_move_player">Mover jogador</string>
     <string name="tournament_move_title">Mover %1$s para…</string>
-    <string name="tournament_n_games">%1$d jogos</string>
     <string name="tournament_n_qualify">%1$d classificam</string>
     <string name="tournament_need_two_teams">É preciso ter pelo menos 2 times com jogadores.</string>
     <string name="tournament_next_match">Próximo jogo · Jogo %1$d</string>
@@ -771,7 +770,7 @@
     <string name="tournament_not_enough_players">Selecione pelo menos %1$d jogadores para formar 2 times.</string>
     <string name="tournament_open_dashboard">Abrir painel do campeonato</string>
     <string name="tournament_players_question">Quem vai jogar?</string>
-    <string name="tournament_players_summary">%1$d selecionados → %2$d times de %3$d. Quem sobrar fica como reserva.</string>
+    <string name="tournament_players_summary">%1$d selecionados → %2$d times de %3$d.</string>
     <string name="tournament_pool_name">Grupo %1$s</string>
     <string name="tournament_preview_groups_rule">Os %1$d primeiros de cada grupo vão para o mata-mata.</string>
     <string name="tournament_preview_lock_warning">Depois de iniciar, formato e times ficam travados.</string>
@@ -828,4 +827,47 @@
     <string name="tournament_waiting_title">O organizador está montando o campeonato</string>
     <string name="tournament_waiting_desc">Jogos, chave e classificação aparecem aqui assim que ele começar.</string>
     <string name="tournament_won_set">Venceu o set</string>
+    <string name="allow_short_team">Permitir time com um a menos</string>
+    <string name="allow_short_team_tooltip">Ligado, a partida pode começar com %3$d jogadores: um time com %1$d e o outro com %2$d. A montagem manual também aceita 1 jogador de diferença. O Elo usa a média de cada time, como sempre.</string>
+    <string name="short_team_start_hint">Toque em Iniciar: um time joga com %1$d e o outro com %2$d.</string>
+    <string name="select_equal_or_one_less">Os times podem ter no máximo 1 jogador de diferença.</string>
+    <string name="onboarding_team_size_seven_rotation_hint">Com 7 por time, 6 jogam em quadra e o 7º entra no rodízio (ou joga como líbero).</string>
+    <string name="move_to_other_team">Só mudar para o %1$s (sem trocar)</string>
+    <string name="tournament_players_empty_hint">Cadastre jogadores novos ou copie de outro grupo.</string>
+    <string name="tournament_new_player">Novo jogador</string>
+    <string name="tournament_copy_from_group">Copiar de grupo</string>
+    <string name="tournament_copy_from_named_group">Copiar de %1$s</string>
+    <string name="tournament_copy_choose_group">Escolha o grupo. Nome, Elo atual, prioridade e posições são copiados; o histórico fica no grupo de origem.</string>
+    <string name="tournament_copy_no_groups">Não há outros grupos neste aparelho.</string>
+    <string name="tournament_copy_n_players">Copiar %1$d</string>
+    <string name="match_format_title">Formato da partida</string>
+    <string name="match_format_hint">Set único é o padrão. Em melhor de 3 ou de 5, o botão de vitória fecha o set e a partida termina quando um time vence 2 ou 3 sets.</string>
+    <string name="match_format_needs_score">Melhor de 3 ou de 5 precisa do placar ligado; sem ele cada partida é de set único.</string>
+    <string name="onboarding_match_format_question">Como vão ser as partidas?</string>
+    <string name="close_set_for_team">Fechar o set %1$d para o %2$s?</string>
+    <string name="match_sets_summary">Set %1$d · Sets %2$d × %3$d (vence quem fizer %4$d)</string>
+    <string name="add_group_title">Adicionar grupo</string>
+    <string name="add_group_create">Criar grupo novo</string>
+    <string name="add_group_create_desc">Do zero, com as suas regras</string>
+    <string name="add_group_join">Entrar com código</string>
+    <string name="add_group_join_desc">Acompanhe ao vivo o grupo de outro admin</string>
+    <string name="add_group_import">Importar backup</string>
+    <string name="add_group_import_desc">Arquivo .vlz ou .json</string>
+    <string name="tournament_captain">Cabeça de time</string>
+    <string name="tournament_captains_hint">Segure um jogador para marcá-lo como cabeça de time (%1$d de %2$d). Cada time fica com no máximo um, para espalhar quem joga muito.</string>
+    <string name="tournament_captain_limit">Só cabem %1$d cabeças de time: um por time.</string>
+    <string name="tournament_teams_and_players">Times e jogadores</string>
+    <string name="tournament_live_edit_hint">Troque jogadores ou coloque quem chegou atrasado. O histórico e o Elo usam os jogadores do time no fim de cada partida.</string>
+    <string name="big_score_sets">SETS</string>
+    <plurals name="tournament_n_games">
+        <item quantity="one">%1$d jogo</item>
+        <item quantity="other">%1$d jogos</item>
+    </plurals>
+    <plurals name="tournament_players_leftover">
+        <item quantity="one">Sobra %1$d jogador: ele entra num dos times, que fica com um a mais.</item>
+        <item quantity="other">Sobram %1$d jogadores: eles se espalham pelos times, um a mais em cada.</item>
+    </plurals>
+    <string name="rest_next_match">Descansar próxima partida</string>
+    <string name="remove_rest_next_match">Cancelar descanso</string>
+    <string name="resting_next_match_label">Descansa na próxima</string>
 </resources>

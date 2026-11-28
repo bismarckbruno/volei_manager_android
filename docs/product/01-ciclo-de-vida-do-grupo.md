@@ -11,7 +11,7 @@ flowchart TD
     A(["Usuário toca em 'Criar grupo'"]) --> B[ONBOARDING_STEP_GROUP_NAME<br/>define nome do grupo]
     B --> C[ONBOARDING_STEP_GROUP_TYPE<br/>escolhe tipo: Recreativo, Posições Fixas<br/>ou Campeonato recreativo/profissional]
     C --> D{"Tipo suporta modo de balanceamento?"}
-    D -- "não (campeonatos)" --> F
+    D -- "não (campeonatos)" --> M
     D -- "sim (Recreativo<br/>e Posições Fixas)" --> E[ONBOARDING_STEP_BALANCING_MODE<br/>Rebalancear vs Descansar]
     E --> F[ONBOARDING_STEP_TEAM_SIZE<br/>jogadores por time, padrão 6]
     F --> G{"Tipo suporta prioridade?"}
@@ -19,9 +19,8 @@ flowchart TD
     G -- "Posições Fixas: não" --> I[mostra 'garantir levantador' em vez disso]
     H --> J[ONBOARDING_STEP_COMPLETE]
     I --> J
-    J --> K{"Campeonato?"}
-    K -- não --> L(["Tela principal do grupo liberada"])
-    K -- sim --> M(["Assistente de montagem do campeonato<br/>(ver 06-campeonatos.md)"])
+    J --> L(["Tela principal do grupo liberada"])
+    M(["Campeonato: segue no assistente do campeonato<br/>(etapas 3 a 7, ver 06-campeonatos.md)"])
 ```
 
 Todas as etapas mostram no topo o indicador "Etapa X de N" (`WizardProgress`); a etapa de modo

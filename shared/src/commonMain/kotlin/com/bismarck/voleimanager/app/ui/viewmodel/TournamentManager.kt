@@ -33,6 +33,7 @@ import com.bismarck.voleimanager.app.util.TournamentRequestType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -181,6 +182,9 @@ class TournamentManager(
         players.filter { participants.contains(it.id) && !inTeams.contains(it.id) }
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
+    // Declarado antes do init: observeAndPublish() já o usa.
+    private val _localIndicators = MutableStateFlow(LiveIndicators())
+
     init {
         observeAndPublish()
         observeAuxRequests()
@@ -222,14 +226,99 @@ class TournamentManager(
 
     fun toggleParticipant(playerId: Int) = update {
         val ids = it.participantIdSet.toMutableSet()
-        if (!ids.add(playerId)) ids.remove(playerId)
-        it.copy(tournamentParticipantIds = ids.sorted().joinToString(","))
+        val captains = it.captainIdSet.toMutableSet()
+        if (!ids.add(playerId)) {
+            ids.remove(playerId)
+            captains.remove(playerId)
+        }
+        it.copy(tournamentParticipantIds = ids.sorted().joinToString(","), tournamentCaptainIds = captains.sorted().joinToString(","))
+    }
+
+    /**
+     * Marca/desmarca [playerId] como cabeça de time (toque longo na lista de participantes).
+     * Quem não estava escolhido passa a participar. Há no máximo um cabeça por time, então o
+     * limite é o número de times que os participantes formam; acima disso nada muda e o retorno
+     * é `false` (a tela avisa).
+     */
+    fun toggleCaptain(playerId: Int): Boolean {
+        val conf = config.value
+        if (!isOrganizer || !conf.type.isTournament || conf.tournamentStarted) return false
+        val captains = conf.captainIdSet.toMutableSet()
+        val participants = conf.participantIdSet.toMutableSet()
+        if (captains.remove(playerId)) {
+            saveConfig(conf.copy(tournamentCaptainIds = captains.sorted().joinToString(",")))
+            return true
+        }
+        participants.add(playerId)
+        val validParticipants = groupPlayers.value.count { it.id in participants }
+        val limit = TournamentEngine.teamCountFor(validParticipants, conf.teamSize)
+        if (captains.size >= limit) return false
+        captains.add(playerId)
+        saveConfig(
+            conf.copy(
+                tournamentParticipantIds = participants.sorted().joinToString(","),
+                tournamentCaptainIds = captains.sorted().joinToString(",")
+            )
+        )
+        return true
     }
 
     fun setParticipants(playerIds: Collection<Int>, selected: Boolean) = update {
         val ids = it.participantIdSet.toMutableSet()
-        if (selected) ids.addAll(playerIds) else ids.removeAll(playerIds.toSet())
-        it.copy(tournamentParticipantIds = ids.sorted().joinToString(","))
+        val captains = it.captainIdSet.toMutableSet()
+        if (selected) ids.addAll(playerIds) else {
+            ids.removeAll(playerIds.toSet())
+            captains.removeAll(playerIds.toSet())
+        }
+        it.copy(tournamentParticipantIds = ids.sorted().joinToString(","), tournamentCaptainIds = captains.sorted().joinToString(","))
+    }
+
+    /**
+     * Inclui [playerIds] nos participantes do campeonato. Com o campeonato em andamento, eles
+     * ficam como reservas, prontos para entrar num time (ex.: quem chegou atrasado).
+     */
+    fun markAsParticipants(playerIds: Collection<Int>) {
+        val conf = config.value
+        if (!isOrganizer || !conf.type.isTournament || playerIds.isEmpty()) return
+        setParticipants(playerIds, true)
+    }
+
+    /** Outros grupos locais (próprios, não remotos) de onde dá para copiar jogadores. */
+    suspend fun groupsToCopyFrom(): List<String> {
+        val current = config.value.groupName
+        val remote = repository.getAllGroupConfigs().filter { it.remoteRole != null }.map { it.groupName }.toSet()
+        return repository.getAllGroupNames().filter { it != current && it !in remote }
+    }
+
+    suspend fun playersOfGroup(groupName: String): List<Player> =
+        repository.getPlayersByGroupSync(groupName).sortedBy { it.name.lowercase() }
+
+    /**
+     * Copia jogadores de outro grupo para este campeonato: nome, Elo atual, prioridade e posições
+     * (o histórico fica no grupo de origem). Quem já existe aqui com o mesmo nome não é duplicado.
+     * Todos passam a ser participantes.
+     */
+    fun copyPlayersFromGroup(players: List<Player>) = scope.launch(ioDispatcher) {
+        if (!isOrganizer) return@launch
+        val conf = config.value
+        if (!conf.type.isTournament || conf.tournamentStarted) return@launch
+        writeMutex.withLock {
+            val existingByName = repository.getPlayersByGroupSync(conf.groupName)
+                .associateBy { it.name.trim().lowercase() }
+            val ids = players.map { source ->
+                existingByName[source.name.trim().lowercase()]?.id ?: repository.insertPlayer(
+                    Player(
+                        name = source.name,
+                        elo = source.elo,
+                        isPriority = source.isPriority,
+                        groupName = conf.groupName,
+                        preferredPosition = source.preferredPosition,
+                        secondaryPosition = source.secondaryPosition
+                    )
+                ).toInt()
+            }
+            markAsParticipants(ids)
+        }
     }
 
     private fun teamKeyFor(index: Int): String {
@@ -259,7 +348,8 @@ class TournamentManager(
                 participants,
                 teamCount,
                 usesPositions = conf.type.usesPositions,
-                usePriority = conf.type.supportsPriority && conf.priorityEnabled
+                usePriority = conf.type.supportsPriority && conf.priorityEnabled,
+                captainIds = conf.captainIdSet
             )
             clearTeamsAndMatches(conf.groupName)
             val now = AppDateTime.nowMillis()
@@ -318,12 +408,16 @@ class TournamentManager(
         }
     }
 
-    /** Coloca [playerId] em [teamId] (tirando de onde estiver). Com [swapWithPlayerId], o outro faz o caminho inverso. */
+    /**
+     * Coloca [playerId] em [teamId] (tirando de onde estiver; `null` = volta para as reservas).
+     * Com [swapWithPlayerId], o outro faz o caminho inverso. Vale também com o campeonato em
+     * andamento (substituições, atrasados): o histórico e o Elo de cada partida usam os
+     * jogadores do time no momento em que ela termina.
+     */
     fun movePlayer(playerId: Int, teamId: Int?, swapWithPlayerId: Int? = null) = scope.launch(ioDispatcher) {
         if (!isOrganizer) return@launch
         writeMutex.withLock {
             val conf = config.value
-            if (conf.tournamentStarted) return@withLock
             val members = repository.getTournamentTeamMembersByGroupSync(conf.groupName)
             val current = members.firstOrNull { it.playerId == playerId && it.isActive }
             val fromTeam = current?.teamId
@@ -453,6 +547,59 @@ class TournamentManager(
     // Partida em andamento
     // ------------------------------------------------------------------------------------------
 
+    /**
+     * Saque e rotação da partida ao vivo (mesma regra do jogo rotativo): quem saca no começo do
+     * set, quem fez o último ponto e quem precisa rodar (ganhou o saque do adversário). Fica em
+     * memória no organizador e vai para Espectadores junto com o estado publicado.
+     */
+    data class LiveIndicators(
+        val matchId: Int? = null,
+        val servingSide: TournamentSide? = null,
+        val lastPointSide: TournamentSide? = null,
+        val rotationSide: TournamentSide? = null
+    )
+
+
+    /** Indicadores da partida ao vivo (locais no organizador, publicados para quem assiste). */
+    val liveIndicators: StateFlow<LiveIndicators> = combine(config, _localIndicators, remoteState, view) { conf, local, remote, v ->
+        val liveId = v.liveMatch?.id
+        if (conf.remoteRole == null) {
+            if (local.matchId == liveId) local else LiveIndicators(liveId)
+        } else {
+            fun side(s: String?) = s?.let { name -> TournamentSide.entries.firstOrNull { it.name == name } }
+            LiveIndicators(liveId, side(remote?.liveServingSide), side(remote?.liveLastPointSide), side(remote?.liveRotationSide))
+        }
+    }.stateIn(scope, SharingStarted.Eagerly, LiveIndicators())
+
+    /** Escolhe (ou desmarca) quem começa sacando; só antes do primeiro ponto do set. */
+    fun setServingSide(side: TournamentSide) {
+        if (!isOrganizer) return
+        val live = view.value.liveMatch ?: return
+        if ((live.homeScore ?: 0) != 0 || (live.awayScore ?: 0) != 0) return
+        val current = currentIndicators(live.id)
+        _localIndicators.value = current.copy(servingSide = if (current.servingSide == side) null else side)
+    }
+
+    private fun currentIndicators(matchId: Int): LiveIndicators =
+        _localIndicators.value.takeIf { it.matchId == matchId } ?: LiveIndicators(matchId)
+
+    private fun registerPoint(matchId: Int, side: TournamentSide, delta: Int) {
+        val current = currentIndicators(matchId)
+        _localIndicators.value = if (delta > 0) {
+            // Só roda quem recupera o saque depois de já ter havido ponto no set: o primeiro ponto
+            // de quem começou recebendo não pede rotação (igual ao jogo rotativo).
+            val previous = current.lastPointSide
+            current.copy(lastPointSide = side, rotationSide = if (previous != null && previous != side) side else null)
+        } else {
+            current.copy(lastPointSide = null, rotationSide = null)
+        }
+    }
+
+    /** Novo set: zera último ponto/rotação e o saque, para escolher de novo quem começa. */
+    private fun resetIndicatorsForNewSet(matchId: Int) {
+        _localIndicators.value = LiveIndicators(matchId)
+    }
+
     fun startMatch(matchId: Int) {
         if (isAuxiliar) return sendRequest(TournamentRequestType.START_MATCH, matchId)
         scope.launch(ioDispatcher) { writeMutex.withLock { applyStartMatch(matchId) } }
@@ -495,9 +642,13 @@ class TournamentManager(
     private suspend fun applyAdjustPoints(matchId: Int, side: TournamentSide, delta: Int) {
         val m = matchById(matchId) ?: return
         if (m.status != TournamentMatchStatus.IN_PROGRESS.name) return
-        val home = (m.homeScore ?: 0) + if (side == TournamentSide.HOME) delta else 0
-        val away = (m.awayScore ?: 0) + if (side == TournamentSide.AWAY) delta else 0
-        repository.updateTournamentMatch(m.copy(homeScore = home.coerceIn(0, 99), awayScore = away.coerceIn(0, 99)))
+        val oldHome = m.homeScore ?: 0
+        val oldAway = m.awayScore ?: 0
+        val home = (oldHome + if (side == TournamentSide.HOME) delta else 0).coerceIn(0, 99)
+        val away = (oldAway + if (side == TournamentSide.AWAY) delta else 0).coerceIn(0, 99)
+        if (home == oldHome && away == oldAway) return
+        registerPoint(matchId, side, delta)
+        repository.updateTournamentMatch(m.copy(homeScore = home, awayScore = away))
     }
 
     private suspend fun applyCancelMatch(matchId: Int) {
@@ -528,6 +679,7 @@ class TournamentManager(
             homeScore = 0,
             awayScore = 0
         )
+        resetIndicatorsForNewSet(matchId)
         if (homeSets >= format.setsToWin || awaySets >= format.setsToWin) {
             finishMatch(updated, sets, format)
         } else {
@@ -720,8 +872,8 @@ class TournamentManager(
     /** Organizador: publica o estado do campeonato a cada mudança (com debounce). */
     private fun observeAndPublish() {
         scope.launch {
-            combine(config, localView, isLocalAdminAllowed) { conf, v, adminOk ->
-                if (!canPublish(conf, adminOk)) null else conf.cloudGroupId!! to v.toRemote(conf.groupName)
+            combine(config, localView, isLocalAdminAllowed, _localIndicators) { conf, v, adminOk, indicators ->
+                if (!canPublish(conf, adminOk)) null else conf.cloudGroupId!! to v.toRemote(conf.groupName, indicators)
             }
                 .debounce(400)
                 .collect { pushable ->
@@ -761,7 +913,7 @@ class TournamentManager(
         }
     }
 
-    private fun TournamentView.toRemote(groupName: String): RemoteTournamentState {
+    private fun TournamentView.toRemote(groupName: String, indicators: LiveIndicators): RemoteTournamentState {
         val keyById = teams.associate { it.id to it.key }
         return RemoteTournamentState(
             groupName = groupName,
@@ -796,6 +948,9 @@ class TournamentManager(
             liveMatchKey = liveMatch?.id?.toString(),
             liveHomePoints = liveMatch?.homeScore ?: 0,
             liveAwayPoints = liveMatch?.awayScore ?: 0,
+            liveServingSide = indicators.servingSide?.name?.takeIf { indicators.matchId == liveMatch?.id },
+            liveLastPointSide = indicators.lastPointSide?.name?.takeIf { indicators.matchId == liveMatch?.id },
+            liveRotationSide = indicators.rotationSide?.name?.takeIf { indicators.matchId == liveMatch?.id },
             updatedAt = AppDateTime.nowMillis(),
             writerSessionId = sessionId,
             lastProcessedRequestId = lastProcessedRequestId

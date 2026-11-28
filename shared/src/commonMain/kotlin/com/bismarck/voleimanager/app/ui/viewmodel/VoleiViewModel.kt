@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.bismarck.voleimanager.app.data.VoleiRepository
 import com.bismarck.voleimanager.app.data.model.GroupConfig
+import com.bismarck.voleimanager.app.data.model.MatchFormat
 import com.bismarck.voleimanager.app.data.model.GroupLog
 import com.bismarck.voleimanager.app.data.model.GroupType
 import com.bismarck.voleimanager.app.data.model.MatchHistory
@@ -17,6 +18,7 @@ import com.bismarck.voleimanager.app.data.model.ONBOARDING_STEP_GROUP_TYPE
 import com.bismarck.voleimanager.app.data.model.ONBOARDING_STEP_COMPLETE
 import com.bismarck.voleimanager.app.data.model.ONBOARDING_STEP_MIN_PLAYERS
 import com.bismarck.voleimanager.app.data.model.ONBOARDING_STEP_TEAM_SIZE
+import com.bismarck.voleimanager.app.data.model.TOURNAMENT_SETUP_STEP_FORMAT
 import com.bismarck.voleimanager.app.data.model.Player
 import com.bismarck.voleimanager.app.data.model.PlayerEloLog
 import com.bismarck.voleimanager.app.data.model.PlayerPosition
@@ -27,6 +29,7 @@ import com.bismarck.voleimanager.app.data.model.TournamentTeamMember
 import com.bismarck.voleimanager.app.util.AppAuthUser
 import com.bismarck.voleimanager.app.util.BillingProductIds
 import com.bismarck.voleimanager.app.util.EloCalculator
+import com.bismarck.voleimanager.app.util.TournamentEngine
 import com.bismarck.voleimanager.app.util.GeneratedJoinCode
 import com.bismarck.voleimanager.app.util.GroupVisibility
 import com.bismarck.voleimanager.app.util.JoinRole
@@ -1854,6 +1857,14 @@ class VoleiViewModel(
 
     private val _scoreA = MutableStateFlow(0)
     val scoreA = _scoreA.asStateFlow()
+
+    /**
+     * Sets já fechados da partida em andamento (placar do Time A, do Time B), nos grupos com
+     * partida em melhor de 3/5 ([GroupConfig.usesSets]). O set em andamento continua em
+     * [scoreA]/[scoreB]; a lista é zerada a cada nova partida.
+     */
+    private val _currentSetScores = MutableStateFlow<List<Pair<Int, Int>>>(emptyList())
+    val currentSetScores: StateFlow<List<Pair<Int, Int>>> = _currentSetScores.asStateFlow()
     private val _scoreB = MutableStateFlow(0)
     val scoreB = _scoreB.asStateFlow()
     private val _lastScoringTeam = MutableStateFlow<String?>(null)
@@ -1880,6 +1891,13 @@ class VoleiViewModel(
     val autoSelectedLoserPlayerIds = _autoSelectedLoserPlayerIds.asStateFlow()
     private val _guaranteedNextMatchPlayerIds = MutableStateFlow<List<Int>>(emptyList())
     val guaranteedNextMatchPlayerIds = _guaranteedNextMatchPlayerIds.asStateFlow()
+    /**
+     * Jogadores marcados para descansar na próxima partida: ficam fora da próxima formação de
+     * times (automática ou próxima rodada) e, depois dela, voltam ao começo da fila, liberados
+     * como qualquer outro. Exclusivo com [guaranteedNextMatchPlayerIds].
+     */
+    private val _restNextMatchPlayerIds = MutableStateFlow<List<Int>>(emptyList())
+    val restNextMatchPlayerIds = _restNextMatchPlayerIds.asStateFlow()
     private val _manualStreakAdjustments = MutableStateFlow<List<ManualStreakAdjustmentLog>>(emptyList())
     val manualStreakAdjustments = _manualStreakAdjustments.asStateFlow()
     private val _manualSubstitutions = MutableStateFlow<List<ManualSubstitutionLog>>(emptyList())
@@ -1952,7 +1970,7 @@ class VoleiViewModel(
             ) { _, _, _, _, _ -> }.collect { if (persistenceReady) saveGameState() }
         }
         viewModelScope.launch {
-            combine(_lastScoringTeam, _rotationRequiredForTeam, _servingTeam) { _, _, _ -> }
+            combine(_lastScoringTeam, _rotationRequiredForTeam, _servingTeam, _currentSetScores) { _, _, _, _ -> }
                 .collect { if (persistenceReady) saveGameState() }
         }
         // Persiste também os jogadores em descanso e o contador de rodadas
@@ -1964,6 +1982,9 @@ class VoleiViewModel(
                 _autoSelectedLoserPlayerIds,
                 _guaranteedNextMatchPlayerIds
             ) { _, _, _, _, _ -> }.collect { if (persistenceReady) saveGameState() }
+        }
+        viewModelScope.launch {
+            _restNextMatchPlayerIds.collect { if (persistenceReady) saveGameState() }
         }
         viewModelScope.launch {
             combine(_assignedPositions, _assignedSlotIndices, _compositionIncomplete) { _, _, _ -> }
@@ -2022,7 +2043,8 @@ class VoleiViewModel(
             val assignedSlotIndices: Map<Int, Int>,
             val compositionIncomplete: Boolean,
             val hasPreviousMatch: Boolean,
-            val lastWinners: List<Player>
+            val lastWinners: List<Player>,
+            val setScores: List<Pair<Int, Int>>
         )
         val partialFlow = combine(
             combine(_teamA, _teamB, _waitingList) { teamA, teamB, waiting -> Triple(teamA, teamB, waiting) },
@@ -2036,8 +2058,8 @@ class VoleiViewModel(
         val extraFlow = combine(
             combine(_currentMatchStartTimestamp, _lastScoringTeam, _rotationRequiredForTeam, _servingTeam) { ts, lastTeam, rotation, serving -> ExtraIndicators(ts, lastTeam, rotation, serving) },
             combine(_assignedPositions, _assignedSlotIndices, _compositionIncomplete) { positions, slots, incomplete -> Triple(positions, slots, incomplete) },
-            combine(_hasPreviousMatch, _lastWinners) { hasPrev, winners -> hasPrev to winners }
-        ) { a, b, c -> ExtraFieldsPartial(a.ts, a.lastTeam, a.rotation, a.serving, b.first, b.second, b.third, c.first, c.second) }
+            combine(_hasPreviousMatch, _lastWinners, _currentSetScores) { hasPrev, winners, sets -> Triple(hasPrev, winners, sets) }
+        ) { a, b, c -> ExtraFieldsPartial(a.ts, a.lastTeam, a.rotation, a.serving, b.first, b.second, b.third, c.first, c.second, c.third) }
         val groupPlayersAndExtra = combine(currentGroupPlayers, extraFlow, gamesPlayedStrictTodayMap, isLocalDeviceActiveAdmin) { players, extra, gamesMap, adminOk ->
             Triple(players, extra, gamesMap) to adminOk
         }
@@ -2117,7 +2139,8 @@ class VoleiViewModel(
                         assignedSlotIndices = assignedSlotIndicesByPublicId,
                         compositionIncomplete = compositionIncompleteValue,
                         hasPreviousMatch = extra.hasPreviousMatch,
-                        lastWinners = extra.lastWinners.map { it.toRemoteSnapshot() }
+                        lastWinners = extra.lastWinners.map { it.toRemoteSnapshot() },
+                        setScores = TournamentEngine.formatSetScores(extra.setScores)
                     )
                 } else null
             }.debounce(400).collect { pushable ->
@@ -2242,6 +2265,7 @@ class VoleiViewModel(
                             _scoreB.value = state.scoreB
                             _currentStreak.value = state.currentStreak
                             _streakOwner.value = state.streakOwner
+                            _currentSetScores.value = TournamentEngine.parseSetScores(state.setScores)
                         }
                         val requestId = state.pendingFinishRequestId
                         val requestWinner = state.pendingFinishWinner
@@ -2270,6 +2294,7 @@ class VoleiViewModel(
                         // para Auxiliar/Espectador eles precisam vir espelhados do organizador.
                         _hasPreviousMatch.value = state.hasPreviousMatch
                         _lastWinners.value = state.lastWinners.map { it.toSyntheticPlayer(config.groupName) }
+                        _currentSetScores.value = TournamentEngine.parseSetScores(state.setScores)
                         // Não rodamos o algoritmo de PositionAssigner localmente para um grupo
                         // remoto — adotamos direto o mapa de posições/composição publicado pelo
                         // organizador (traduzindo publicId -> id sintético via hashCode, mesmo
@@ -2320,6 +2345,8 @@ class VoleiViewModel(
                     val newGroupType = visibility.groupType ?: current.groupType
                     val newBalancingMode = visibility.balancingMode ?: current.balancingMode
                     val newTeamSize = visibility.teamSize ?: current.teamSize
+                    val newAllowShortTeam = visibility.allowShortTeam ?: current.allowShortTeam
+                    val newMatchFormat = visibility.matchFormat ?: current.matchFormat
                     val newTeamAColorName = visibility.teamAColorName ?: current.teamAColorName
                     val newTeamBColorName = visibility.teamBColorName ?: current.teamBColorName
                     if (current.shareHistoryWithObservers != visibility.shareHistoryWithObservers ||
@@ -2328,6 +2355,8 @@ class VoleiViewModel(
                         current.groupType != newGroupType ||
                         current.balancingMode != newBalancingMode ||
                         current.teamSize != newTeamSize ||
+                        current.allowShortTeam != newAllowShortTeam ||
+                        current.matchFormat != newMatchFormat ||
                         current.teamAColorName != newTeamAColorName ||
                         current.teamBColorName != newTeamBColorName
                     ) {
@@ -2338,6 +2367,8 @@ class VoleiViewModel(
                             groupType = newGroupType,
                             balancingMode = newBalancingMode,
                             teamSize = newTeamSize,
+                            allowShortTeam = newAllowShortTeam,
+                            matchFormat = newMatchFormat,
                             teamAColorName = newTeamAColorName,
                             teamBColorName = newTeamBColorName
                         )
@@ -2479,13 +2510,15 @@ class VoleiViewModel(
             rebalancedPlayerIds = _rebalancedPlayerIds.value.toList(),
             autoSelectedLoserPlayerIds = _autoSelectedLoserPlayerIds.value.toList(),
             guaranteedNextMatchPlayerIds = _guaranteedNextMatchPlayerIds.value,
+            restNextMatchPlayerIds = _restNextMatchPlayerIds.value,
             lastScoringTeam = _lastScoringTeam.value,
             rotationRequiredForTeam = _rotationRequiredForTeam.value,
             servingTeam = _servingTeam.value,
             matchSetupTimestamp = matchSetupTimestamp,
             assignedPositions = _assignedPositions.value.mapValues { it.value.name },
             assignedSlotIndices = _assignedSlotIndices.value,
-            compositionIncomplete = _compositionIncomplete.value
+            compositionIncomplete = _compositionIncomplete.value,
+            setScores = TournamentEngine.formatSetScores(_currentSetScores.value)
         )
         // If nothing meaningful is happening, clear instead of saving
         if (!snapshot.hasPreviousMatch && snapshot.teamA.isEmpty() && snapshot.teamB.isEmpty()) {
@@ -2591,6 +2624,7 @@ class VoleiViewModel(
             _presentPlayerIds.value = snapshot.presentPlayerIds.toSet()
             _scoreA.value = snapshot.scoreA
             _scoreB.value = snapshot.scoreB
+            _currentSetScores.value = TournamentEngine.parseSetScores(snapshot.setScores)
             _currentStreak.value = snapshot.currentStreak
             _streakOwner.value = snapshot.streakOwner
             _hasPreviousMatch.value = snapshot.hasPreviousMatch
@@ -2602,6 +2636,7 @@ class VoleiViewModel(
             _rebalancedPlayerIds.value = snapshot.rebalancedPlayerIds.toSet()
             _autoSelectedLoserPlayerIds.value = snapshot.autoSelectedLoserPlayerIds.toSet()
             _guaranteedNextMatchPlayerIds.value = snapshot.guaranteedNextMatchPlayerIds
+            _restNextMatchPlayerIds.value = snapshot.restNextMatchPlayerIds
             _lastScoringTeam.value = snapshot.lastScoringTeam
             _rotationRequiredForTeam.value = snapshot.rotationRequiredForTeam
             _servingTeam.value = snapshot.servingTeam
@@ -2934,7 +2969,36 @@ class VoleiViewModel(
     private fun resetScoresAndPointIndicator() {
         _scoreA.value = 0
         _scoreB.value = 0
+        _currentSetScores.value = emptyList()
         clearPointIndicator()
+    }
+
+    /**
+     * Botão de vitória do time [winner]. Em set único (ou sem placar) encerra a partida como
+     * sempre; em melhor de 3/5 fecha o set em andamento — só se [winner] estiver na frente — e
+     * só encerra a partida quando um time atinge os sets necessários.
+     */
+    fun closeSetOrFinish(winner: String) {
+        val conf = _currentGroupConfig.value
+        if (!conf.usesSets) {
+            finishGame(winner)
+            return
+        }
+        val a = _scoreA.value
+        val b = _scoreB.value
+        if ((winner == "A" && a <= b) || (winner == "B" && b <= a)) return
+        val sets = _currentSetScores.value + (a to b)
+        _currentSetScores.value = sets
+        val (setsA, setsB) = TournamentEngine.setsWon(sets)
+        if (maxOf(setsA, setsB) >= conf.format.setsToWin) {
+            finishGame(winner)
+        } else {
+            _scoreA.value = 0
+            _scoreB.value = 0
+            clearPointIndicator()
+            // Novo set: escolhe de novo quem começa sacando.
+            _servingTeam.value = null
+        }
     }
 
     fun setStreakForTeam(team: String, streakValue: Int): ManualStreakAdjustmentLog? {
@@ -3099,7 +3163,7 @@ class VoleiViewModel(
             val normalized = loaded?.let {
                 val loadedType = GroupType.fromStoredValue(it.groupType)
                 it.copy(
-                    victoryLimit = it.victoryLimit.coerceIn(2, loadedType.maxTeamSize),
+                    victoryLimit = it.victoryLimit.coerceIn(2, loadedType.maxVictoryLimit),
                     balancingMode = BalancingMode.fromStoredValue(it.balancingMode).name,
                     groupType = loadedType.name,
                     teamSize = loadedType.coerceTeamSize(it.teamSize)
@@ -3158,6 +3222,7 @@ class VoleiViewModel(
         _roundCounter.value = 0
         _restingPlayers.value = emptyMap()
         _guaranteedNextMatchPlayerIds.value = emptyList()
+        _restNextMatchPlayerIds.value = emptyList()
         clearPositionAssignments()
         clearAllActivityLogs()
         lastLosers = emptyList()
@@ -3202,14 +3267,16 @@ class VoleiViewModel(
         balancingMode: String = _currentGroupConfig.value.balancingMode,
         groupType: String = _currentGroupConfig.value.groupType,
         guaranteeSetter: Boolean = _currentGroupConfig.value.guaranteeSetter,
-        setterSystem: String = _currentGroupConfig.value.setterSystem
+        setterSystem: String = _currentGroupConfig.value.setterSystem,
+        allowShortTeam: Boolean = _currentGroupConfig.value.allowShortTeam,
+        matchFormat: String = _currentGroupConfig.value.matchFormat
     ) {
         val current = _currentGroupConfig.value
         val requestedType = GroupType.fromStoredValue(groupType)
         val newType = if (current.type.canConvertTo(requestedType)) requestedType else current.type
         val typeChanged = newType != current.type
         val safeTeamSize = newType.coerceTeamSize(s)
-        val safeVictoryLimit = l.coerceIn(2, newType.maxTeamSize)
+        val safeVictoryLimit = l.coerceIn(2, newType.maxVictoryLimit)
         if (current.teamSize != safeTeamSize) {
             _currentStreak.value = 0
             _streakOwner.value = null
@@ -3223,7 +3290,9 @@ class VoleiViewModel(
             scoreEnabled = scoreEnabled,
             balancingMode = BalancingMode.fromStoredValue(balancingMode).name,
             guaranteeSetter = guaranteeSetter,
-            setterSystem = SetterSystem.fromStoredValue(setterSystem).name
+            setterSystem = SetterSystem.fromStoredValue(setterSystem).name,
+            allowShortTeam = allowShortTeam && !newType.isTournament,
+            matchFormat = MatchFormat.fromStoredValue(matchFormat).name
         )
         if (typeChanged && isGameInProgress()) {
             // A partida em andamento não sobrevive à troca de tipo: as regras de composição mudam.
@@ -3242,7 +3311,9 @@ class VoleiViewModel(
                     cloudGroupId,
                     updatedConfig.groupType,
                     updatedConfig.balancingMode,
-                    updatedConfig.teamSize
+                    updatedConfig.teamSize,
+                    updatedConfig.allowShortTeam,
+                    updatedConfig.matchFormat
                 )
             }
         }
@@ -3259,10 +3330,11 @@ class VoleiViewModel(
         }
     }
 
-    fun continueCurrentGroupOnboardingWithTeamSize(teamSize: Int) {
+    fun continueCurrentGroupOnboardingWithTeamSize(teamSize: Int, matchFormat: String = _currentGroupConfig.value.matchFormat) {
         val clampedTeamSize = _currentGroupConfig.value.type.coerceTeamSize(teamSize)
         _currentGroupConfig.value = _currentGroupConfig.value.copy(
             teamSize = clampedTeamSize,
+            matchFormat = MatchFormat.fromStoredValue(matchFormat).name,
             onboardingStep = ONBOARDING_STEP_MIN_PLAYERS
         )
         viewModelScope.launch { repository.saveGroupConfig(_currentGroupConfig.value) }
@@ -3298,11 +3370,14 @@ class VoleiViewModel(
             groupType = type.name,
             teamSize = type.coerceTeamSize(current.teamSize),
             balancingMode = if (type.supportsBalancingMode) current.balancingMode else BalancingMode.REBALANCE.name,
-            onboardingStep = if (type.supportsBalancingMode) {
-                ONBOARDING_STEP_BALANCING_MODE
-            } else {
-                ONBOARDING_STEP_TEAM_SIZE
-            }
+            // Campeonatos seguem direto para o assistente do campeonato (formato → regras, que inclui
+            // o tamanho do time → jogadores → times → prévia): um passo a passo só, sem repetir etapas.
+            onboardingStep = when {
+                type.isTournament -> ONBOARDING_STEP_COMPLETE
+                type.supportsBalancingMode -> ONBOARDING_STEP_BALANCING_MODE
+                else -> ONBOARDING_STEP_TEAM_SIZE
+            },
+            tournamentSetupStep = if (type.isTournament) TOURNAMENT_SETUP_STEP_FORMAT else current.tournamentSetupStep
         )
         viewModelScope.launch { repository.saveGroupConfig(_currentGroupConfig.value) }
     }
@@ -3400,10 +3475,10 @@ class VoleiViewModel(
             } else {
                 BalancingMode.REBALANCE.name
             },
-            onboardingStep = if (type.supportsBalancingMode) {
-                ONBOARDING_STEP_BALANCING_MODE
-            } else {
-                ONBOARDING_STEP_TEAM_SIZE
+            onboardingStep = when {
+                type.isTournament -> ONBOARDING_STEP_COMPLETE
+                type.supportsBalancingMode -> ONBOARDING_STEP_BALANCING_MODE
+                else -> ONBOARDING_STEP_TEAM_SIZE
             },
             groupType = type.name
         )
@@ -3500,6 +3575,8 @@ class VoleiViewModel(
         val newPlayer = pToInsert.copy(id = newId.toInt())
 
         _presentPlayerIds.update { it + newPlayer.id }
+        // Campeonato em montagem: quem é cadastrado agora já entra como participante.
+        tournament.markAsParticipants(listOf(newPlayer.id))
 
         if (isGameInProgress()) {
             val updatedP = applyTollIfNecessary(newPlayer)
@@ -3588,6 +3665,44 @@ class VoleiViewModel(
         }
     }
 
+    /** Marca/desmarca [player] para descansar só na próxima partida (tira a garantia, se houver). */
+    fun toggleRestNextMatchPlayer(player: Player) {
+        val current = _restNextMatchPlayerIds.value
+        if (current.contains(player.id)) {
+            _restNextMatchPlayerIds.value = current.filter { it != player.id }
+            return
+        }
+        _guaranteedNextMatchPlayerIds.value = _guaranteedNextMatchPlayerIds.value.filter { it != player.id }
+        if (!_presentPlayerIds.value.contains(player.id)) {
+            togglePlayerPresence(player)
+        }
+        _restNextMatchPlayerIds.value = current + player.id
+    }
+
+    /**
+     * Forma a próxima partida ([block]) sem os jogadores marcados para descansar: eles saem da
+     * presença e da fila só durante a formação e depois voltam ao começo da fila. As marcações
+     * valem uma vez. Se, sem eles, faltar gente para [minPresentNeeded], descansar é ignorado.
+     */
+    private fun <T> runWithRestingNextMatch(minPresentNeeded: Int, block: () -> T): T {
+        val ids = _restNextMatchPlayerIds.value.toSet()
+        _restNextMatchPlayerIds.value = emptyList()
+        val present = _presentPlayerIds.value
+        val resting = ids.filter { it in present }.toSet()
+        if (resting.isEmpty() || present.size - resting.size < minPresentNeeded) return block()
+        val known = (_waitingList.value + _teamA.value + _teamB.value + currentGroupPlayers.value).distinctBy { it.id }
+        val restingPlayers = known.filter { it.id in resting }
+        _presentPlayerIds.value = present - resting
+        _waitingList.value = _waitingList.value.filterNot { it.id in resting }
+        try {
+            return block()
+        } finally {
+            _presentPlayerIds.value = _presentPlayerIds.value + resting
+            val onCourt = (_teamA.value + _teamB.value).map { it.id }.toSet()
+            _waitingList.value = (restingPlayers.filterNot { it.id in onCourt } + _waitingList.value).distinctBy { it.id }
+        }
+    }
+
     fun toggleGuaranteedNextMatchPlayer(player: Player) {
         val maxPlayersInCourt = _currentGroupConfig.value.teamSize * 2
         if (maxPlayersInCourt <= 0) return
@@ -3597,6 +3712,7 @@ class VoleiViewModel(
             _guaranteedNextMatchPlayerIds.value = current.filter { it != player.id }
             return
         }
+        _restNextMatchPlayerIds.value = _restNextMatchPlayerIds.value.filter { it != player.id }
 
         if (current.size >= maxPlayersInCourt) {
             _uiMessage.value = strings.get(
@@ -3713,13 +3829,22 @@ class VoleiViewModel(
     }
 
     fun startNewAutomaticGame(all: List<Player>, size: Int) {
+        val conf = _currentGroupConfig.value
+        val minNeeded = if (conf.allowsShortTeam && size == conf.teamSize) conf.minPlayersToStart else size * 2
+        runWithRestingNextMatch(minNeeded) { startNewAutomaticGameNow(all, size) }
+    }
+
+    private fun startNewAutomaticGameNow(all: List<Player>, size: Int) {
         clearAllActivityLogs()
         val available = all.filter { _presentPlayerIds.value.contains(it.id) }
-        if (available.size < size * 2) return
+        val config = _currentGroupConfig.value
+        // Com "time com um a menos" ligado, 2N − 1 presentes bastam: um time sai com N − 1.
+        val minNeeded = if (config.allowsShortTeam && size == config.teamSize) config.minPlayersToStart else size * 2
+        if (available.size < minNeeded) return
+        val playersInCourt = minOf(available.size, size * 2)
 
         val availableWithTollApplied = available.map { applyTollIfNecessary(it) }
 
-        val config = _currentGroupConfig.value
         val today = AppDateTime.todayIsoDate()
         val usageMap = getUsageCountMap(today)
 
@@ -3732,7 +3857,7 @@ class VoleiViewModel(
         val usesPositions = config.type.usesPositions
         val guaranteedIdsSet = _guaranteedNextMatchPlayerIds.value.toSet()
         if (guaranteedIdsSet.isNotEmpty()) {
-            val guaranteedPlayers = pool.filter { guaranteedIdsSet.contains(it.id) }.take(size * 2)
+            val guaranteedPlayers = pool.filter { guaranteedIdsSet.contains(it.id) }.take(playersInCourt)
             selectedPlayers.addAll(guaranteedPlayers)
             val guaranteedSelectedIds = guaranteedPlayers.map { it.id }.toSet()
             pool.removeAll { guaranteedSelectedIds.contains(it.id) }
@@ -3746,7 +3871,7 @@ class VoleiViewModel(
             }
         }
 
-        val remainingSlots = (size * 2) - selectedPlayers.size
+        val remainingSlots = playersInCourt - selectedPlayers.size
         if (remainingSlots > 0) {
             val others = if (usesPositions) {
                 // No Modo Posições Fixas a escolha de quem entra também cobre as vagas faltantes.
@@ -3877,6 +4002,7 @@ class VoleiViewModel(
         resetScoresAndPointIndicator()
         markMatchSetup()
         _guaranteedNextMatchPlayerIds.value = emptyList()
+        _restNextMatchPlayerIds.value = emptyList()
         refreshPositionAssignments()
     }
 
@@ -3887,6 +4013,36 @@ class VoleiViewModel(
         resetScoresAndPointIndicator()
         clearMatchSetup()
         clearPositionAssignments()
+    }
+
+    /**
+     * Times com um a menos ([GroupConfig.allowsShortTeam]): passa [player] do time maior para o
+     * menor (ex.: Time A 6×5 Time B vira 5×6), sem trocar ninguém de volta. Só vale quando o time de
+     * origem tem um jogador a mais, para nunca abrir uma diferença maior que 1.
+     */
+    fun canMovePlayerToOtherTeam(player: Player): Boolean {
+        val conf = _currentGroupConfig.value
+        if (!conf.allowsShortTeam) return false
+        val inA = _teamA.value.any { it.id == player.id }
+        val inB = _teamB.value.any { it.id == player.id }
+        if (!inA && !inB) return false
+        val from = if (inA) _teamA.value else _teamB.value
+        val to = if (inA) _teamB.value else _teamA.value
+        return from.size > to.size && from.size > 1
+    }
+
+    fun movePlayerToOtherTeam(player: Player) {
+        if (!canMovePlayerToOtherTeam(player)) return
+        val inA = _teamA.value.any { it.id == player.id }
+        val moving = (if (inA) _teamA.value else _teamB.value).first { it.id == player.id }
+        if (inA) {
+            _teamA.value = _teamA.value.filterNot { it.id == player.id }
+            _teamB.value = _teamB.value + moving
+        } else {
+            _teamB.value = _teamB.value.filterNot { it.id == player.id }
+            _teamA.value = _teamA.value + moving
+        }
+        refreshPositionAssignments()
     }
 
     fun substitutePlayer(out: Player, `in`: Player) {
@@ -4012,8 +4168,11 @@ class VoleiViewModel(
         clearAllActivityLogs()
         val cA = _teamA.value
         val cB = _teamB.value
-        val sA = _scoreA.value
-        val sB = _scoreB.value
+        // Melhor de 3/5: no histórico o placar vira sets vencidos, com as parciais em setScores.
+        val finishedSets = if (conf.usesSets) _currentSetScores.value else emptyList()
+        val (setsWonA, setsWonB) = TournamentEngine.setsWon(finishedSets)
+        val sA = if (finishedSets.isNotEmpty()) setsWonA else _scoreA.value
+        val sB = if (finishedSets.isNotEmpty()) setsWonB else _scoreB.value
         if (cA.isEmpty() || cB.isEmpty()) return
 
         registerCompletedMatchForReviewFallback()
@@ -4067,7 +4226,11 @@ class VoleiViewModel(
                     teamAScore = sA,
                     teamBScore = sB,
                     startTimestamp = startTimestamp,
-                    endTimestamp = endTimestamp
+                    endTimestamp = endTimestamp,
+                    matchFormat = if (finishedSets.isNotEmpty()) conf.format.name else null,
+                    setScores = TournamentEngine.formatSetScores(finishedSets),
+                    teamASetsWon = if (finishedSets.isNotEmpty()) setsWonA else null,
+                    teamBSetsWon = if (finishedSets.isNotEmpty()) setsWonB else null
                 )
             ).toInt()
             val cloudHistoryDocId = cloudGroupId?.let {
@@ -4286,6 +4449,7 @@ class VoleiViewModel(
             currentStreak = _currentStreak.value,
             streakOwner = _streakOwner.value,
             updatedAt = AppDateTime.nowMillis(),
+            setScores = TournamentEngine.formatSetScores(_currentSetScores.value),
             pendingFinishWinner = winner,
             pendingFinishRequestId = requestId,
             presentPlayers = lastKnownRemotePresentPlayers,
@@ -4329,6 +4493,7 @@ class VoleiViewModel(
             currentStreak = _currentStreak.value,
             streakOwner = _streakOwner.value,
             updatedAt = AppDateTime.nowMillis(),
+            setScores = TournamentEngine.formatSetScores(_currentSetScores.value),
             presentPlayers = lastKnownRemotePresentPlayers,
             allPlayers = lastKnownRemoteAllPlayers,
             matchStartTimestamp = _currentMatchStartTimestamp.value,
@@ -4350,6 +4515,11 @@ class VoleiViewModel(
     }
 
     fun startNextRound() {
+        val minNeeded = _currentGroupConfig.value.let { if (it.teamSize > 0) it.minPlayersToStart else 12 }
+        runWithRestingNextMatch(minNeeded) { startNextRoundNow() }
+    }
+
+    private fun startNextRoundNow() {
         try {
             val conf = _currentGroupConfig.value
             if (conf.teamSize <= 0) {

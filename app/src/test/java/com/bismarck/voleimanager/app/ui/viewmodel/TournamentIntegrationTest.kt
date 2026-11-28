@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -164,6 +165,39 @@ class TournamentIntegrationTest {
     }
 
     @Test
+    fun copyPlayersFromAnotherGroup_copiesNameAndEloWithoutDuplicates() = runBlocking {
+        val env = setup(TournamentFormat.KNOCKOUT, MatchFormat.BO1, playerCount = 2, teamSize = 2)
+        env.repo.insertPlayers(
+            listOf(
+                Player(id = 101, name = "Ana", elo = 1333.0, groupName = "Quarta", preferredPosition = "SETTER"),
+                Player(id = 102, name = "Bia", elo = 1250.0, groupName = "Quarta"),
+                Player(id = 103, name = "P1", elo = 999.0, groupName = "Quarta")
+            )
+        )
+        val vm = env.vm
+        assertTrue(vm.tournament.groupsToCopyFrom().contains("Quarta"))
+        vm.tournament.copyPlayersFromGroup(vm.tournament.playersOfGroup("Quarta"))
+        waitUntil("jogadores copiados") { vm.currentGroupPlayers.value.size == 4 }
+        val ana = vm.currentGroupPlayers.value.first { it.name == "Ana" }
+        assertEquals(1333.0, ana.elo, 0.0)
+        assertEquals("SETTER", ana.preferredPosition)
+        assertEquals(TOURNAMENT_GROUP, ana.groupName)
+        // "P1" já existia no campeonato: não duplica e mantém o Elo de lá.
+        assertEquals(1, vm.currentGroupPlayers.value.count { it.name == "P1" })
+        waitUntil("participantes") { vm.currentGroupConfig.value.participantIdSet.size == 4 }
+    }
+
+    @Test
+    fun tournamentOnboarding_goesStraightToTournamentWizard() = runBlocking {
+        val env = setup(TournamentFormat.KNOCKOUT, MatchFormat.BO1, playerCount = 2, teamSize = 2)
+        val vm = env.vm
+        vm.continueCurrentGroupOnboardingWithGroupType(GroupType.TOURNAMENT_PRO.name)
+        val conf = vm.currentGroupConfig.value
+        assertEquals(ONBOARDING_STEP_COMPLETE, conf.onboardingStep)
+        assertEquals(0, conf.tournamentSetupStep)
+    }
+
+    @Test
     fun closeSet_rejectsTeamThatIsBehind() = runBlocking {
         val env = setup(TournamentFormat.ROUND_ROBIN, MatchFormat.BO3, playerCount = 6, teamSize = 2)
         val vm = env.vm
@@ -181,5 +215,91 @@ class TournamentIntegrationTest {
         val live = vm.tournament.view.value.liveMatch!!
         assertEquals(0, live.homeSetsWon ?: 0)
         assertEquals(25, live.awayScore)
+    }
+
+    @Test
+    fun captains_atMostOnePerTeamAndLimitedToTeamCount() = runBlocking {
+        val env = setup(TournamentFormat.ROUND_ROBIN, MatchFormat.BO1, playerCount = 12, teamSize = 3)
+        val vm = env.vm
+        // 12 jogadores, times de 3 → 4 times → no máximo 4 cabeças.
+        listOf(9, 10, 11, 12).forEach { assertTrue(vm.tournament.toggleCaptain(it)) }
+        assertFalse(vm.tournament.toggleCaptain(8))
+        assertEquals(setOf(9, 10, 11, 12), vm.currentGroupConfig.value.captainIdSet)
+        // Desmarcar libera a vaga; tirar dos participantes tira também de cabeça.
+        assertTrue(vm.tournament.toggleCaptain(12))
+        assertTrue(vm.tournament.toggleCaptain(8))
+        vm.tournament.toggleParticipant(8)
+        assertEquals(setOf(9, 10, 11), vm.currentGroupConfig.value.captainIdSet)
+        vm.tournament.toggleParticipant(8)
+        assertTrue(vm.tournament.toggleCaptain(12))
+
+        vm.tournament.drawTeams()
+        waitUntil("4 times") { vm.tournament.view.value.teams.size == 4 && vm.tournament.view.value.teams.sumOf { it.members.size } == 12 }
+        val captains = vm.currentGroupConfig.value.captainIdSet
+        vm.tournament.view.value.teams.forEach { team ->
+            assertEquals(1, team.members.count { it.id in captains })
+        }
+    }
+
+    @Test
+    fun liveMatch_tracksServeAndRotationAndResetsOnNewSet() = runBlocking {
+        val env = setup(TournamentFormat.ROUND_ROBIN, MatchFormat.BO3, playerCount = 4, teamSize = 2)
+        val vm = env.vm
+        vm.tournament.drawTeams()
+        waitUntil("2 times") { vm.tournament.view.value.teams.size == 2 }
+        vm.tournament.startTournament()
+        waitUntil("jogo criado") { vm.tournament.view.value.nextMatch != null }
+        vm.tournament.startMatch(vm.tournament.view.value.nextMatch!!.id)
+        waitUntil("ao vivo") { vm.tournament.view.value.liveMatch != null }
+
+        vm.tournament.setServingSide(TournamentSide.HOME)
+        waitUntil("saque") { vm.tournament.liveIndicators.value.servingSide == TournamentSide.HOME }
+        // Primeiro ponto de quem começou recebendo: não roda.
+        vm.tournament.adjustPoints(TournamentSide.AWAY, 1)
+        waitUntil("1º ponto") { vm.tournament.liveIndicators.value.lastPointSide == TournamentSide.AWAY }
+        assertEquals(null, vm.tournament.liveIndicators.value.rotationSide)
+        // Casa recupera o saque: precisa rodar.
+        vm.tournament.adjustPoints(TournamentSide.HOME, 1)
+        waitUntil("rotação") { vm.tournament.liveIndicators.value.rotationSide == TournamentSide.HOME }
+        // Ponto seguido do mesmo time: não roda de novo.
+        vm.tournament.adjustPoints(TournamentSide.HOME, 1)
+        waitUntil("sem rotação") {
+            vm.tournament.liveIndicators.value.rotationSide == null && vm.tournament.liveIndicators.value.lastPointSide == TournamentSide.HOME
+        }
+        // Depois do primeiro ponto não dá para trocar quem sacou.
+        vm.tournament.setServingSide(TournamentSide.AWAY)
+        delay(100)
+        assertEquals(TournamentSide.HOME, vm.tournament.liveIndicators.value.servingSide)
+
+        vm.tournament.closeSet(TournamentSide.HOME)
+        waitUntil("set fechado") { vm.tournament.view.value.liveMatch?.homeSetsWon == 1 }
+        val indicators = vm.tournament.liveIndicators.value
+        assertEquals(null, indicators.servingSide)
+        assertEquals(null, indicators.lastPointSide)
+    }
+
+    @Test
+    fun startedTournament_acceptsLatePlayersAndSubstitutions() = runBlocking {
+        val env = setup(TournamentFormat.ROUND_ROBIN, MatchFormat.BO1, playerCount = 6, teamSize = 3)
+        val vm = env.vm
+        vm.tournament.drawTeams()
+        waitUntil("2 times") { vm.tournament.view.value.teams.size == 2 && vm.tournament.view.value.teams.all { it.members.size == 3 } }
+        vm.tournament.startTournament()
+        waitUntil("começou") { vm.currentGroupConfig.value.tournamentStarted }
+
+        // Chegou atrasado: entra como reserva e depois num time.
+        env.repo.insertPlayers(listOf(Player(id = 7, name = "Atrasado", groupName = TOURNAMENT_GROUP)))
+        withTimeout(5_000) { vm.currentGroupPlayers.first { it.size == 7 } }
+        vm.tournament.markAsParticipants(listOf(7))
+        waitUntil("reserva") { vm.tournament.reserves.value.any { it.id == 7 } }
+        val teamA = vm.tournament.view.value.teams.first()
+        vm.tournament.movePlayer(7, teamA.id)
+        waitUntil("entrou no time") { vm.tournament.view.value.team(teamA.id)!!.members.any { it.id == 7 } }
+
+        // Substituição: sai alguém do time, que volta para as reservas.
+        val leaving = vm.tournament.view.value.team(teamA.id)!!.members.first { it.id != 7 }
+        vm.tournament.movePlayer(leaving.id, null)
+        waitUntil("saiu do time") { vm.tournament.reserves.value.any { it.id == leaving.id } }
+        assertEquals(3, vm.tournament.view.value.team(teamA.id)!!.members.size)
     }
 }

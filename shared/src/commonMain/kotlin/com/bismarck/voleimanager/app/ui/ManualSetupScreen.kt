@@ -46,6 +46,8 @@ fun ManualSetupScreen(
     showElo: Boolean, // Passado do ViewModel para respeitar a configuração
     groupType: GroupType = GroupType.RECREATIONAL,
     setterSystem: String = SetterSystem.FIVE_ONE.name,
+    /** Aceita times com 1 jogador de diferença (GroupConfig.allowsShortTeam). */
+    allowShortTeam: Boolean = false,
     teamAColorFamily: ColorFamily,
     teamBColorFamily: ColorFamily,
     onConfirm: (List<Player>, List<Player>, List<Player>, Int) -> Unit, // Retorna (TimeA, TimeB, Resto, TeamSize)
@@ -58,7 +60,7 @@ fun ManualSetupScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val errorMsg = stringResource(Res.string.select_equal_number)
+    val errorMsg = stringResource(if (allowShortTeam) Res.string.select_equal_or_one_less else Res.string.select_equal_number)
     val isLandscape = rememberIsLandscape()
     val listState = rememberLazyListState()
 
@@ -67,7 +69,12 @@ fun ManualSetupScreen(
     val teamB = players.filter { selectionState[it.id] == "B" }
     val bench = players.filter { selectionState[it.id] == null }
 
-    val canStart = teamA.size == teamB.size && teamA.size in groupType.teamSizeRange
+    // Tamanho de referência = o time maior; o menor pode ter um a menos se a opção estiver ligada.
+    val largerTeamSize = maxOf(teamA.size, teamB.size)
+    val sizeDifference = kotlin.math.abs(teamA.size - teamB.size)
+    val canStart = largerTeamSize in groupType.teamSizeRange &&
+        minOf(teamA.size, teamB.size) >= 1 &&
+        (sizeDifference == 0 || (allowShortTeam && sizeDifference == 1))
 
     // Indicador de composição: só faz sentido nos tipos com posições fixas e não bloqueia o início.
     val compositionA = remember(teamA, groupType, setterSystem) {
@@ -112,7 +119,7 @@ fun ManualSetupScreen(
                         onCancel = onCancel,
                         onStart = {
                             if (canStart) {
-                                onConfirm(teamA, teamB, bench, teamA.size)
+                                onConfirm(teamA, teamB, bench, largerTeamSize)
                             } else {
                                 scope.launch { snackbarHostState.showSnackbar(errorMsg) }
                             }
@@ -170,7 +177,7 @@ fun ManualSetupScreen(
                     onCancel = onCancel,
                     onStart = {
                         if (canStart) {
-                            onConfirm(teamA, teamB, bench, teamA.size)
+                            onConfirm(teamA, teamB, bench, largerTeamSize)
                         } else {
                             scope.launch { snackbarHostState.showSnackbar(errorMsg) }
                         }

@@ -28,13 +28,17 @@ enum class GroupType {
 
     val maxTeamSize: Int
         get() = when (this) {
-            RECREATIONAL -> 6
-            FIXED_POSITIONS -> 7
+            // 7 = 6 em quadra + 1 no rodízio/líbero (no recreativo o app não controla quem está em quadra).
+            RECREATIONAL, FIXED_POSITIONS -> 7
             TOURNAMENT_RECREATIONAL, TOURNAMENT_PRO -> 14
         }
 
     val teamSizeRange: IntRange
         get() = minTeamSize..maxTeamSize
+
+    /** Maior limite de vitórias seguidas oferecido (2–7 no Recreativo e em Posições Fixas). */
+    val maxVictoryLimit: Int
+        get() = maxTeamSize
 
     /** Campeonatos não têm rebalanceamento nem descanso. */
     val supportsBalancingMode: Boolean

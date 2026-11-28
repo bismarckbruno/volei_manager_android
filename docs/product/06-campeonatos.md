@@ -1,27 +1,38 @@
 # 06 — Campeonatos
 
-Tipos `TOURNAMENT_RECREATIONAL` (sem posições) e `TOURNAMENT_PRO` (com posições). Depois do
-onboarding do grupo (nome → tipo → tamanho do time → jogadores), a tela "Jogo" vira o
-campeonato: primeiro o assistente de montagem, depois o painel com Jogos · Chave · Classificação.
+Tipos `TOURNAMENT_RECREATIONAL` (sem posições) e `TOURNAMENT_PRO` (com posições). Ao escolher um
+desses tipos no onboarding do grupo, o passo a passo continua direto no assistente do campeonato,
+numa contagem única de 7 etapas: nome → tipo → formato → regras (com o tamanho do time) →
+jogadores → times → prévia. Depois vem o painel com Jogos · Chave · Classificação.
 
 ## 6.1 Montagem (organizador)
 
 ```mermaid
 %% fonte: TournamentManager.kt (goToSetupStep, drawTeams, startTournament) + TournamentSetup.kt
 flowchart TD
-    A(["Onboarding do grupo concluído"]) --> B[Formato e calendário<br/>Mata-mata, Pontos corridos ou Grupos + mata-mata<br/>Dia único ou Liga]
+    A(["Nome e tipo do grupo<br/>(etapas 1 e 2 de 7)"]) --> B[Formato e calendário<br/>Mata-mata, Pontos corridos ou Grupos + mata-mata<br/>Dia único ou Liga]
     B --> C[Regras<br/>BO1/BO3/BO5, pontos por set, tie-break,<br/>jogadores por time, grupos/classificados,<br/>turno e returno, 3º lugar]
-    C --> D[Jogadores<br/>quem participa]
-    D --> E[Times<br/>sorteio equilibrado pelo Elo<br/>levantadores ou prioridades espalhados primeiro]
+    C --> D[Jogadores<br/>quem participa, novo jogador<br/>ou copiar de outro grupo<br/>toque longo = cabeça de time]
+    D --> E[Times<br/>sorteio equilibrado pelo Elo<br/>cabeças de time, depois levantadores<br/>ou prioridades espalhados primeiro]
     E --> E1[Ajuste manual: nome, cabeça de chave,<br/>tirar/adicionar/mover jogador]
     E1 --> F[Prévia<br/>grupos ou chave, nº de jogos]
-    F --> G(["Iniciar torneio: gera os jogos<br/>formato e times ficam travados"])
+    F --> G(["Iniciar torneio: gera os jogos<br/>formato e chave ficam travados"])
 ```
 
 - **Sorteio**: `TournamentEngine.drawBalancedTeams` coloca cada jogador no time com menos
   gente e, no empate, no de menor Elo somado, do mais forte para o mais fraco. Todos os
-  participantes entram (quando a divisão não é exata alguns times ficam com um a mais).
-- **Cabeças de chave**: os times com seed vêm primeiro (1, 2...), depois por Elo médio.
+  participantes entram: quem sobra (menos que um time inteiro) vai para times diferentes, que
+  ficam com um a mais. Ex.: 25 jogadores em times de 6 → 4 times, um deles com 7.
+- **Cabeças de time** (`GroupConfig.tournamentCaptainIds`, DB v21): toque longo num participante
+  marca/desmarca. No máximo um por time, então o limite é o número de times. No sorteio eles
+  entram primeiro, um em cada time (se o cabeça for levantador, os outros levantadores vão para
+  os times sem levantador). Serve para espalhar quem joga muito, mesmo que o Elo não mostre isso.
+- **Cabeças de chave** (seed, na edição do time): definem a ordem da chave — times com seed vêm
+  primeiro (1, 2...), depois por Elo médio. O 1 e o 2 só se cruzam na final; nos grupos, a
+  serpentina usa essa ordem.
+- **Com o campeonato em andamento**, "Times e jogadores" (painel ou toque num jogador na partida)
+  permite tirar, colocar e mover jogadores e cadastrar quem chegou atrasado (entra como
+  reserva). O histórico e o Elo usam os jogadores do time no fim de cada partida.
 
 ## 6.2 Formatos
 
@@ -45,7 +56,8 @@ sofridos.
 ```mermaid
 %% fonte: TournamentManager.kt (startMatch, adjustPoints, closeSet, finishMatch)
 flowchart TD
-    A([Organizador inicia o jogo]) --> B[Placar −/+ do set atual]
+    A([Organizador inicia o jogo]) --> A1[Escolhe quem começa sacando<br/>a cada set, antes do 1º ponto]
+    A1 --> B[Placar −/+ do set atual<br/>borda = saque/último ponto,<br/>ícone = time precisa rodar]
     B --> C[Toca 'Venceu o set' no time que está na frente]
     C --> D{"Time atingiu os sets necessários?<br/>(1, 2 ou 3)"}
     D -- não --> B

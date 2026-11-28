@@ -356,6 +356,7 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
 
     var showExportDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
+    var showAddGroupChoice by remember { mutableStateOf(false) }
     var showPrivacyPolicyDialog by remember { mutableStateOf(false) }
     var showTermsOfUseDialog by remember { mutableStateOf(false) }
     var exportFileName by remember { mutableStateOf("volei_data") }
@@ -641,6 +642,19 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+        )
+    }
+
+    if (showAddGroupChoice) {
+        AddGroupChoiceDialog(
+            onDismiss = { showAddGroupChoice = false },
+            onCreate = { showAddGroupChoice = false; showCreateGroupDialog = true },
+            onJoin = { showAddGroupChoice = false; showJoinGroupDialog = true },
+            onImport = {
+                showAddGroupChoice = false
+                pendingImportType = CsvType.BACKUP_COMPLETO
+                launchImportPicker(listOf("application/json", "text/plain", "application/octet-stream"))
             }
         )
     }
@@ -1106,9 +1120,13 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
                         val groupContainerHeightDp =
                             with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
                         val groupMaxMenuHeight = groupContainerHeightDp * groupHeightFraction
+                        // Seletor de grupo + atalho sempre visível para criar grupo (a opção também
+                        // continua no fim da lista do seletor).
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                         ExposedDropdownMenuBox(
                             expanded = groupExpanded,
-                            onExpandedChange = { groupExpanded = !groupExpanded }) {
+                            onExpandedChange = { groupExpanded = !groupExpanded },
+                            modifier = Modifier.weight(1f)) {
                             OutlinedTextField(
                                 value = selectedGroup?.let { getDisplayGroupName(it) }
                                     ?: stringResource(Res.string.select_word),
@@ -1252,6 +1270,18 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
                                         showJoinGroupDialog = true; groupExpanded = false
                                     })
                             }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        FilledTonalIconButton(
+                            onClick = { showAddGroupChoice = true; groupExpanded = false },
+                            modifier = Modifier.size(56.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = stringResource(Res.string.create_new_group),
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                         }
                         Spacer(Modifier.height(8.dp))
 
@@ -1463,9 +1493,11 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
                 initialGroupType = groupConfig.groupType,
                 initialGuaranteeSetter = groupConfig.guaranteeSetter,
                 initialSetterSystem = groupConfig.setterSystem,
+                initialAllowShortTeam = groupConfig.allowShortTeam,
+                initialMatchFormat = groupConfig.matchFormat,
                 isGameInProgress = viewModel.isGameInProgress(),
                 onDismiss = { showConfigDialog = false },
-                onConfirm = { size, limit, prior, scoreEn, balancingMode, groupType, guaranteeSetter, setterSystem ->
+                onConfirm = { size, limit, prior, scoreEn, balancingMode, groupType, guaranteeSetter, setterSystem, allowShortTeam, matchFormat ->
                     viewModel.updateConfig(
                         size,
                         limit,
@@ -1474,7 +1506,9 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
                         balancingMode,
                         groupType,
                         guaranteeSetter,
-                        setterSystem
+                        setterSystem,
+                        allowShortTeam,
+                        matchFormat
                     )
                     showConfigDialog = false
                 }
@@ -2484,6 +2518,7 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
                                 onSetupModeChange = { isSetupMode = it },
                                 onDeleteRequest = { playerToDelete = it },
                                 headerDoubleTapTick = headerDoubleTapTick,
+                                onAddPlayerRequest = { showAddPlayerDialog = true },
                                 onShowSnackbar = { msg, actionLabel, onAction ->
                                     scope.launch {
                                         val result = snackbarHostState.showSnackbar(
@@ -2671,6 +2706,69 @@ private fun FlexibleTopAppBar(
             ) {
                 actions()
             }
+        }
+    }
+}
+
+/**
+ * Botão "+" ao lado do seletor de grupos: escolhe entre criar um grupo, entrar no grupo de outro
+ * admin com o código (Espectador) ou restaurar um backup (.vlz/.json).
+ */
+@Composable
+private fun AddGroupChoiceDialog(
+    onDismiss: () -> Unit,
+    onCreate: () -> Unit,
+    onJoin: () -> Unit,
+    onImport: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.add_group_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AddGroupChoiceRow(Icons.Default.Add, stringResource(Res.string.add_group_create), stringResource(Res.string.add_group_create_desc), emphasized = false, onClick = onCreate)
+                AddGroupChoiceRow(Icons.Default.QrCode, stringResource(Res.string.add_group_join), stringResource(Res.string.add_group_join_desc), emphasized = false, onClick = onJoin)
+                AddGroupChoiceRow(Icons.Default.Restore, stringResource(Res.string.add_group_import), stringResource(Res.string.add_group_import_desc), emphasized = false, onClick = onImport)
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(Res.string.cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    )
+}
+
+@Composable
+private fun AddGroupChoiceRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    description: String,
+    emphasized: Boolean,
+    onClick: () -> Unit
+) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    val container = if (emphasized) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+    val content = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .clip(shape)
+            .background(container)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = content)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = content)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = content.copy(alpha = 0.8f))
         }
     }
 }

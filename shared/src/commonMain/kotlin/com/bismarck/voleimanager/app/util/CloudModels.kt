@@ -213,7 +213,9 @@ data class LiveGameState(
      *  Auxiliar/Espectador, que não têm essa informação calculada localmente. */
     val hasPreviousMatch: Boolean = false,
     /** Jogadores do time vencedor da última partida encerrada, ver [hasPreviousMatch]. */
-    val lastWinners: List<RemotePlayerSnapshot> = emptyList()
+    val lastWinners: List<RemotePlayerSnapshot> = emptyList(),
+    /** Sets já fechados da partida em andamento ("25-20;18-25"), em melhor de 3/5. */
+    val setScores: String? = null
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
         "groupName" to groupName,
@@ -241,7 +243,8 @@ data class LiveGameState(
         "assignedSlotIndices" to assignedSlotIndices,
         "compositionIncomplete" to compositionIncomplete,
         "hasPreviousMatch" to hasPreviousMatch,
-        "lastWinners" to lastWinners.map { it.toMap() }
+        "lastWinners" to lastWinners.map { it.toMap() },
+        "setScores" to setScores
     )
 }
 
@@ -292,6 +295,10 @@ data class GroupVisibility(
     val groupType: String? = null,
     val balancingMode: String? = null,
     val teamSize: Int? = null,
+    /** Espelho de `GroupConfig.allowShortTeam` (time com um a menos), editável por organizador/auxiliar. */
+    val allowShortTeam: Boolean? = null,
+    /** Espelho de `GroupConfig.matchFormat` (set único, melhor de 3 ou de 5). */
+    val matchFormat: String? = null,
     /** Cores oficiais do Time A/Time B definidas pelo organizador ([TeamAccentColor.name]),
      *  espelhadas aqui para que Espectadores enxerguem a mesma escolha de cores do organizador
      *  (ver [com.bismarck.voleimanager.app.ui.viewmodel.VoleiViewModel.setGroupTeamColors]).
@@ -500,6 +507,10 @@ data class RemoteTournamentState(
     val liveMatchKey: String? = null,
     val liveHomePoints: Int = 0,
     val liveAwayPoints: Int = 0,
+    /** Saque/último ponto/rotação da partida ao vivo ([com.bismarck.voleimanager.app.ui.viewmodel.TournamentSide]). */
+    val liveServingSide: String? = null,
+    val liveLastPointSide: String? = null,
+    val liveRotationSide: String? = null,
     val updatedAt: Long = 0L,
     val writerSessionId: String? = null,
     /** Último pedido de Auxiliar já atendido (ver [RemoteTournamentRequest.requestId]). */
@@ -513,6 +524,9 @@ data class RemoteTournamentState(
         "liveMatchKey" to liveMatchKey,
         "liveHomePoints" to liveHomePoints,
         "liveAwayPoints" to liveAwayPoints,
+        "liveServingSide" to liveServingSide,
+        "liveLastPointSide" to liveLastPointSide,
+        "liveRotationSide" to liveRotationSide,
         "updatedAt" to updatedAt,
         "writerSessionId" to writerSessionId,
         "lastProcessedRequestId" to lastProcessedRequestId
@@ -527,6 +541,9 @@ data class RemoteTournamentState(
             liveMatchKey = map.str("liveMatchKey"),
             liveHomePoints = map.int("liveHomePoints") ?: 0,
             liveAwayPoints = map.int("liveAwayPoints") ?: 0,
+            liveServingSide = map.str("liveServingSide"),
+            liveLastPointSide = map.str("liveLastPointSide"),
+            liveRotationSide = map.str("liveRotationSide"),
             updatedAt = map.long("updatedAt") ?: 0L,
             writerSessionId = map.str("writerSessionId"),
             lastProcessedRequestId = map.str("lastProcessedRequestId")

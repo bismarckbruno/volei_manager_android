@@ -27,6 +27,9 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -118,6 +121,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bismarck.voleimanager.app.data.model.BalancingMode
 import com.bismarck.voleimanager.app.data.model.GroupType
+import com.bismarck.voleimanager.app.data.model.MatchFormat
 import com.bismarck.voleimanager.app.data.model.PlayerPosition
 import com.bismarck.voleimanager.app.data.model.ONBOARDING_STEP_BALANCING_MODE
 import com.bismarck.voleimanager.app.data.model.ONBOARDING_STEP_COMPLETE
@@ -138,6 +142,7 @@ import com.bismarck.voleimanager.app.ui.components.SubstitutionDialog
 import com.bismarck.voleimanager.app.ui.components.setterIconRes
 import com.bismarck.voleimanager.app.ui.components.WizardProgress
 import com.bismarck.voleimanager.app.ui.tournament.TournamentHome
+import com.bismarck.voleimanager.app.data.model.TOURNAMENT_SETUP_STEP_COUNT
 import com.bismarck.voleimanager.app.ui.getDisplayGroupName
 import com.bismarck.voleimanager.app.ui.theme.teamAccentColorFamily
 import com.bismarck.voleimanager.app.ui.viewmodel.MAX_GROUP_NAME_LENGTH
@@ -199,7 +204,9 @@ fun GameScreenContent(
     onSetupModeChange: (Boolean) -> Unit,
     onDeleteRequest: (Player) -> Unit,
     onShowSnackbar: (String, String?, (() -> Unit)?) -> Unit,
-    headerDoubleTapTick: Int = 0
+    headerDoubleTapTick: Int = 0,
+    /** Abre o diálogo de novo jogador (usado no assistente do campeonato). */
+    onAddPlayerRequest: () -> Unit = {}
 ) {
     val focusManager = LocalFocusManager.current
     val undoLabel = stringResource(Res.string.undo)
@@ -247,6 +254,7 @@ fun GameScreenContent(
     val rebalancedPlayerIds by viewModel.rebalancedPlayerIds.collectAsState()
     val autoSelectedLoserPlayerIds by viewModel.autoSelectedLoserPlayerIds.collectAsState()
     val guaranteedNextMatchPlayerIds by viewModel.guaranteedNextMatchPlayerIds.collectAsState()
+    val restNextMatchPlayerIds by viewModel.restNextMatchPlayerIds.collectAsState()
     val manualStreakAdjustments by viewModel.manualStreakAdjustments.collectAsState()
     val manualSubstitutions by viewModel.manualSubstitutions.collectAsState()
     val teamAAccentColor by viewModel.effectiveTeamAColor.collectAsState()
@@ -338,7 +346,7 @@ fun GameScreenContent(
             assignedPositions,
             assignedSlotIndices,
             { subOut = null },
-            { replacement ->
+            onConfirm = { replacement ->
                 viewModel.substitutePlayer(p, replacement)
                 subOut = null
                 val message = AppStrings.get(Res.string.substitution_snackbar, p.name, replacement.name)
@@ -348,7 +356,17 @@ fun GameScreenContent(
                 ) {
                     viewModel.substitutePlayer(replacement, p)
                 }
-            })
+            },
+            moveToOtherTeamLabel = if (viewModel.canMovePlayerToOtherTeam(p)) {
+                stringResource(if (teamA.any { it.id == p.id }) Res.string.team_b else Res.string.team_a)
+            } else null,
+            onMoveToOtherTeam = if (viewModel.canMovePlayerToOtherTeam(p)) {
+                {
+                    viewModel.movePlayerToOtherTeam(p)
+                    subOut = null
+                }
+            } else null
+        )
     }
     editP?.let { p ->
         EditPlayerDialog(
@@ -369,7 +387,15 @@ fun GameScreenContent(
         }.ifBlank { "-" }
         AlertDialog(
             onDismissRequest = { confirmWinTeam = null },
-            title = { Text(stringResource(Res.string.victorious_team, team)) },
+            title = {
+                // Melhor de 3/5: o botão fecha o set em andamento (a partida só termina no último).
+                if (config.usesSets) {
+                    val setNumber = viewModel.currentSetScores.collectAsState().value.size + 1
+                    Text(stringResource(Res.string.close_set_for_team, setNumber, stringResource(if (team == "B") Res.string.team_b else Res.string.team_a)))
+                } else {
+                    Text(stringResource(Res.string.victorious_team, team))
+                }
+            },
             text = {
                 Text(
                     text = "$selectedTeamNames.",
@@ -380,7 +406,7 @@ fun GameScreenContent(
             confirmButton = {
                 Button(
                     onClick = {
-                        viewModel.finishGame(team)
+                        viewModel.closeSetOrFinish(team)
                         confirmWinTeam = null
                     }
                 ) { Text(stringResource(Res.string.confirm)) }
@@ -426,6 +452,7 @@ fun GameScreenContent(
     var wentThroughBalanceMode by rememberSaveable(selectedGroup) {
         mutableStateOf(false)
     }
+    var onboardingMatchFormat by rememberSaveable(selectedGroup) { mutableStateOf(config.format.name) }
     var onboardingTeamSizeSelection: Int? by rememberSaveable(selectedGroup) {
         mutableStateOf(
             if (onboardingStep == ONBOARDING_STEP_TEAM_SIZE) null else config.type.coerceTeamSize(config.teamSize)
@@ -453,7 +480,7 @@ fun GameScreenContent(
     // Campeonatos: depois do onboarding do grupo, a tela "Jogo" vira o assistente de montagem /
     // painel do campeonato (o cabeçalho continua o mesmo do app).
     if (config.type.isTournament && isOnboardingComplete) {
-        TournamentHome(viewModel, isDarkTheme, showElo)
+        TournamentHome(viewModel, isDarkTheme, showElo, onAddPlayerRequest, headerDoubleTapTick)
         return
     }
 
@@ -473,6 +500,7 @@ fun GameScreenContent(
                     showElo = showElo,
                     groupType = config.type,
                     setterSystem = config.setterSystem,
+                    allowShortTeam = config.allowsShortTeam,
                     teamAColorFamily = teamAColorFamily,
                     teamBColorFamily = teamBColorFamily,
                     onConfirm = { tA, tB, b, teamSize ->
@@ -601,11 +629,13 @@ fun GameScreenContent(
                                                 onTeamSizeSelected = { onboardingTeamSizeSelection = it },
                                                 showBack = wentThroughBalanceMode,
                                                 groupType = config.type,
+                                                matchFormat = MatchFormat.fromStoredValue(onboardingMatchFormat),
+                                                onMatchFormatSelected = { onboardingMatchFormat = it.name },
                                                 onBack = { viewModel.returnCurrentGroupOnboardingToBalancingModeStep() },
                                                 onContinue = {
                                                     val chosenTeamSize = onboardingTeamSizeSelection
                                                     if (chosenTeamSize != null) {
-                                                        viewModel.continueCurrentGroupOnboardingWithTeamSize(chosenTeamSize)
+                                                        viewModel.continueCurrentGroupOnboardingWithTeamSize(chosenTeamSize, onboardingMatchFormat)
                                                     }
                                                 }
                                             )
@@ -655,7 +685,9 @@ fun GameScreenContent(
                                                     { viewModel.toggleGuaranteedNextMatchPlayer(p) },
                                                     { onDeleteRequest(p) },
                                                     { editP = p },
-                                                    isSpectator = isSpectator)
+                                                    isSpectator = isSpectator,
+                                                    isRestingNextMatch = restNextMatchPlayerIds.contains(p.id),
+                                                    onToggleRestNextMatch = if (config.type.isTournament) null else ({ viewModel.toggleRestNextMatchPlayer(p) }))
                                             }
                                             if (visiblePlayers.isEmpty()) {
                                                 item {
@@ -693,7 +725,7 @@ fun GameScreenContent(
                                                 config.teamSize,
                                                 { onSetupModeChange(true) },
                                                 {
-                                                    if (presentIds.size >= config.teamSize * 2) viewModel.startNewAutomaticGame(
+                                                    if (presentIds.size >= config.minPlayersToStart) viewModel.startNewAutomaticGame(
                                                         sortedPlayers,
                                                         config.teamSize
                                                     )
@@ -713,7 +745,8 @@ fun GameScreenContent(
                                                 onClearRecent = { viewModel.clearRecentGameData() },
                                                 canUndoLastMatch = canUndoLastMatch,
                                                 onUndoLastMatch = { viewModel.undoLastMatch() },
-                                                isSpectator = isSpectator
+                                                isSpectator = isSpectator,
+                                                minPlayersToStart = config.minPlayersToStart
                                             )
                                         }
 
@@ -761,7 +794,9 @@ fun GameScreenContent(
                                                     { viewModel.toggleGuaranteedNextMatchPlayer(p) },
                                                     { onDeleteRequest(p) },
                                                     { editP = p },
-                                                    isSpectator = isSpectator)
+                                                    isSpectator = isSpectator,
+                                                    isRestingNextMatch = restNextMatchPlayerIds.contains(p.id),
+                                                    onToggleRestNextMatch = if (config.type.isTournament) null else ({ viewModel.toggleRestNextMatchPlayer(p) }))
                                             }
                                             if (visiblePlayers.isEmpty()) {
                                                 item {
@@ -887,6 +922,8 @@ fun ActiveGameView(
     val assignedSlotIndices by viewModel.assignedSlotIndices.collectAsState()
     val compositionIncomplete by viewModel.compositionIncomplete.collectAsState()
     val groupConfig by viewModel.currentGroupConfig.collectAsState()
+    val currentSetScores by viewModel.currentSetScores.collectAsState()
+    val setWinLabel = if (groupConfig.usesSets) stringResource(Res.string.tournament_won_set).uppercase() else null
     val usesPositions = groupConfig.type.usesPositions
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -1445,6 +1482,7 @@ fun ActiveGameView(
     val useCompactTeamCards = !showScore && firstPlayers.size <= 2 && secondPlayers.size <= 2
 
     val isLandscape = rememberIsLandscape()
+    val (setsWonA, setsWonB) = com.bismarck.voleimanager.app.util.TournamentEngine.setsWon(currentSetScores)
     val orderedFirstPlayers = remember(firstPlayers, assignedSlotIndices, isLandscape, usesPositions, gamesPlayedMap) {
         displayedTeamOrder(firstPlayers, true, usesPositions, assignedSlotIndices, isLandscape, gamesPlayedMap)
     }
@@ -1497,6 +1535,15 @@ fun ActiveGameView(
         stiffness = Spring.StiffnessMediumLow
     )
     val headerTapLandscapeAnimationSpec = tween<Float>(durationMillis = 350, easing = FastOutSlowInEasing)
+    // Fechou um set: no retrato, volta ao topo para mostrar a faixa de sets atualizada.
+    var lastSetCount by remember { mutableIntStateOf(currentSetScores.size) }
+    LaunchedEffect(currentSetScores.size) {
+        if (currentSetScores.size > lastSetCount && !isLandscape) {
+            portraitScrollState.animateScrollTo(0, animationSpec = headerTapLandscapeAnimationSpec)
+        }
+        lastSetCount = currentSetScores.size
+    }
+
     LaunchedEffect(headerDoubleTapTick) {
         if (headerDoubleTapTick <= 0) return@LaunchedEffect
         if (isLandscape) {
@@ -1550,7 +1597,10 @@ fun ActiveGameView(
                 onStreakLongClick = ::openStreakDialog,
                 onSwapTeams = { viewModel.toggleTeamsSwapped() },
                 onBack = { showBigScoreboard = false },
-                isSpectator = isSpectator
+                isSpectator = isSpectator,
+                winLabel = setWinLabel,
+                firstSetsWon = if (groupConfig.usesSets) (if (teamsSwapped) setsWonB else setsWonA) else null,
+                secondSetsWon = if (groupConfig.usesSets) (if (teamsSwapped) setsWonA else setsWonB) else null
             )
             return@AnimatedContent
         }
@@ -1588,6 +1638,9 @@ fun ActiveGameView(
                                 .fillMaxHeight()
                                 .verticalScroll(landscapeScrollState)
                         ) {
+                            if (groupConfig.usesSets) {
+                                MatchSetsStrip(currentSetScores, scoreA, scoreB, groupConfig.format.setsToWin, stringResource(Res.string.team_a), stringResource(Res.string.team_b))
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceEvenly
@@ -1635,7 +1688,8 @@ fun ActiveGameView(
                                         onStreakLongClick = ::openStreakDialog,
                                         onPlayerClick = onSubRequest,
                                         onWin = { requestWinConfirmation(firstWinId) },
-                                        isSpectator = isSpectator
+                                        isSpectator = isSpectator,
+                                        winLabel = setWinLabel
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -1710,7 +1764,8 @@ fun ActiveGameView(
                                         onStreakLongClick = ::openStreakDialog,
                                         onPlayerClick = onSubRequest,
                                         onWin = { requestWinConfirmation(secondWinId) },
-                                        isSpectator = isSpectator
+                                        isSpectator = isSpectator,
+                                        winLabel = setWinLabel
                                     )
                                 }
 
@@ -1780,6 +1835,9 @@ fun ActiveGameView(
                         .verticalScroll(portraitScrollState),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    if (groupConfig.usesSets) {
+                        MatchSetsStrip(currentSetScores, scoreA, scoreB, groupConfig.format.setsToWin, stringResource(Res.string.team_a), stringResource(Res.string.team_b))
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1820,7 +1878,8 @@ fun ActiveGameView(
                             onStreakLongClick = ::openStreakDialog,
                             onPlayerClick = onSubRequest,
                             onWin = { requestWinConfirmation(firstWinId) },
-                            isSpectator = isSpectator
+                            isSpectator = isSpectator,
+                            winLabel = setWinLabel
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
@@ -1899,7 +1958,8 @@ fun ActiveGameView(
                             onStreakLongClick = ::openStreakDialog,
                             onPlayerClick = onSubRequest,
                             onWin = { requestWinConfirmation(secondWinId) },
-                            isSpectator = isSpectator
+                            isSpectator = isSpectator,
+                            winLabel = setWinLabel
                         )
                     }
                     if (!isSpectator) {
@@ -2162,7 +2222,7 @@ private fun PlayerListHeader(
 }
 
 @Composable
-private fun VsSwapButton(
+internal fun VsSwapButton(
     isLandscape: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
@@ -2220,7 +2280,7 @@ private fun VsSwapButton(
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun BigScoreboardToggleButton(
+internal fun BigScoreboardToggleButton(
     isBack: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
@@ -2357,7 +2417,7 @@ private fun PointIndicatorIcon(
  * any in-progress state. No average Elo, player lists, app header, or waiting list here.
  */
 @Composable
-private fun BigScoreboardScreen(
+internal fun BigScoreboardScreen(
     firstName: String,
     firstCardColor: Color,
     firstBtnColor: Color,
@@ -2390,7 +2450,12 @@ private fun BigScoreboardScreen(
     onStreakLongClick: (String) -> Unit,
     onSwapTeams: () -> Unit,
     onBack: () -> Unit,
-    isSpectator: Boolean = false
+    isSpectator: Boolean = false,
+    showStreak: Boolean = true,
+    winLabel: String? = null,
+    /** Partidas em sets: sets já fechados por cada time (nulo = set único, não mostra). */
+    firstSetsWon: Int? = null,
+    secondSetsWon: Int? = null
 ) {
     Row(
         modifier = Modifier
@@ -2418,6 +2483,9 @@ private fun BigScoreboardScreen(
             onStreakLongClick = onStreakLongClick,
             onWin = onFirstWin,
             isSpectator = isSpectator,
+            showStreak = showStreak,
+            winLabel = winLabel,
+            setsWon = firstSetsWon,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
@@ -2463,6 +2531,9 @@ private fun BigScoreboardScreen(
             onStreakLongClick = onStreakLongClick,
             onWin = onSecondWin,
             isSpectator = isSpectator,
+            showStreak = showStreak,
+            winLabel = winLabel,
+            setsWon = secondSetsWon,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
@@ -2491,10 +2562,13 @@ private fun BigScoreCard(
     onStreakLongClick: (String) -> Unit,
     onWin: () -> Unit,
     isSpectator: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showStreak: Boolean = true,
+    winLabel: String? = null,
+    setsWon: Int? = null
 ) {
     val contentColor = if (cardColor.luminance() < 0.5f) Color.White.copy(alpha = 0.8f) else Color.Black.copy(alpha = 0.8f)
-    val victoryLabel = stringResource(Res.string.victory_short)
+    val victoryLabel = winLabel ?: stringResource(Res.string.victory_short)
 
     Card(
         modifier = modifier.clip(RoundedCornerShape(32.dp)),
@@ -2549,9 +2623,11 @@ private fun BigScoreCard(
             ) {
                 // Header: point/rotation icon and streak swap sides depending on which
                 // side of the screen this card is on (left card: icon on the left,
-                // streak on the right; right card: mirrored).
+                // streak on the right; right card: mirrored). Fixed min height so the
+                // point icon (48dp) appearing/disappearing doesn't shift the score when
+                // there's no streak chip (tournaments).
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val pointIcon: @Composable () -> Unit = {
@@ -2572,7 +2648,7 @@ private fun BigScoreCard(
                             modifier = Modifier.width(56.dp),
                             contentAlignment = if (isLeftCard) Alignment.CenterEnd else Alignment.CenterStart
                         ) {
-                            StreakIndicator(
+                            if (showStreak) StreakIndicator(
                                 streak = streak,
                                 streakColor = streakColor,
                                 contentColor = contentColor,
@@ -2676,6 +2752,32 @@ private fun BigScoreCard(
                         painter = painterResource(Res.drawable.crown_icon),
                         contentDescription = victoryLabel,
                         modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+
+            // Sets fechados pelo time, no canto de dentro (oposto ao botão de vitória).
+            if (setsWon != null) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .align(if (isLeftCard) Alignment.BottomEnd else Alignment.BottomStart)
+                        .padding(16.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(buttonColor.copy(alpha = 0.16f))
+                        .padding(horizontal = 14.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = stringResource(Res.string.big_score_sets),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = contentColor
+                    )
+                    Text(
+                        text = setsWon.toString(),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = buttonColor
                     )
                 }
             }
@@ -2898,7 +3000,13 @@ fun ActiveTeamCard(
     onStreakLongClick: (String) -> Unit,
     onPlayerClick: (Player) -> Unit,
     onWin: () -> Unit,
-    isSpectator: Boolean = false
+    isSpectator: Boolean = false,
+    /** Campeonato: sem sequência de vitórias (não há "rei da quadra"). */
+    showStreak: Boolean = true,
+    /** Campeonato: sem Elo médio no cabeçalho. */
+    showAvgElo: Boolean = true,
+    /** Texto do botão de vitória (ex.: "VENCEU O SET" nas partidas em sets). */
+    winLabel: String? = null
 ) {
     val avgElo = if (players.isNotEmpty()) players.map { it.elo }.average() else 0.0
     val contentColor = if (cardColor.luminance() < 0.5f) Color.White.copy(alpha = 0.8f) else Color.Black.copy(alpha = 0.8f)
@@ -3031,12 +3139,18 @@ fun ActiveTeamCard(
                     avgEloContent
                 }
 
+                // Indicadores ocultos (campeonato) viram um espaço do mesmo tamanho, para o nome
+                // continuar centralizado.
+                val emptySlot: @Composable () -> Unit = { Box(Modifier.size(48.dp)) }
+                val streakSlot: @Composable () -> Unit = if (showStreak) streakContent else emptySlot
+                val primarySlot: @Composable () -> Unit = if (isLandscape || showAvgElo) primaryContent else emptySlot
+
                 val leadingPlaceable = subcompose("leading") {
-                    if (mirrorHeader) streakContent() else primaryContent()
+                    if (mirrorHeader) streakSlot() else primarySlot()
                 }.first().measure(looseConstraints)
 
                 val trailingPlaceable = subcompose("trailing") {
-                    if (mirrorHeader) primaryContent() else streakContent()
+                    if (mirrorHeader) primarySlot() else streakSlot()
                 }.first().measure(looseConstraints)
 
                 val sideReserve = maxOf(leadingPlaceable.width, trailingPlaceable.width)
@@ -3460,7 +3574,7 @@ fun ActiveTeamCard(
                             contentPadding = PaddingValues(0.dp)
                         ) {
                             Text(
-                                stringResource(Res.string.victory),
+                                winLabel ?: stringResource(Res.string.victory),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 color = buttonTextColor
@@ -3497,7 +3611,7 @@ fun ActiveTeamCard(
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
                                 ) {
                                     Text(
-                                        text = stringResource(Res.string.victory_short),
+                                        text = winLabel ?: stringResource(Res.string.victory_short),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
@@ -3540,7 +3654,7 @@ fun ActiveTeamCard(
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
                                 ) {
                                     Text(
-                                        text = stringResource(Res.string.victory_short),
+                                        text = winLabel ?: stringResource(Res.string.victory_short),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
@@ -4159,14 +4273,19 @@ private fun GroupOnboardingProgress(step: Int, groupType: GroupType) {
     val steps = buildList {
         add(ONBOARDING_STEP_GROUP_NAME to stringResource(Res.string.onboarding_step_name))
         add(ONBOARDING_STEP_GROUP_TYPE to stringResource(Res.string.onboarding_step_type))
-        if (groupType.supportsBalancingMode) add(ONBOARDING_STEP_BALANCING_MODE to stringResource(Res.string.onboarding_step_mode))
-        add(ONBOARDING_STEP_TEAM_SIZE to stringResource(Res.string.onboarding_step_team_size))
-        add(ONBOARDING_STEP_MIN_PLAYERS to stringResource(Res.string.onboarding_step_players))
+        if (!groupType.isTournament) {
+            if (groupType.supportsBalancingMode) add(ONBOARDING_STEP_BALANCING_MODE to stringResource(Res.string.onboarding_step_mode))
+            add(ONBOARDING_STEP_TEAM_SIZE to stringResource(Res.string.onboarding_step_team_size))
+            add(ONBOARDING_STEP_MIN_PLAYERS to stringResource(Res.string.onboarding_step_players))
+        }
     }
     val index = steps.indexOfFirst { it.first == step }.coerceAtLeast(0)
+    // Campeonato: nome e tipo são as 2 primeiras etapas de um passo a passo só, que continua no
+    // assistente do campeonato (ver TournamentSetupWizard / TOURNAMENT_ONBOARDING_OFFSET).
+    val total = if (groupType.isTournament) steps.size + TOURNAMENT_SETUP_STEP_COUNT else steps.size
     WizardProgress(
         step = index + 1,
-        total = steps.size,
+        total = total,
         label = steps[index].second,
         modifier = Modifier.padding(top = 8.dp)
     )
@@ -4178,6 +4297,8 @@ private fun GroupOnboardingTeamSizeCard(
     onTeamSizeSelected: (Int) -> Unit,
     showBack: Boolean,
     groupType: GroupType,
+    matchFormat: MatchFormat,
+    onMatchFormatSelected: (MatchFormat) -> Unit,
     onBack: () -> Unit,
     onContinue: () -> Unit
 ) {
@@ -4244,7 +4365,26 @@ private fun GroupOnboardingTeamSizeCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )
+            } else if (groupType == GroupType.RECREATIONAL && selectedTeamSize == 7) {
+                Text(
+                    text = stringResource(Res.string.onboarding_team_size_seven_rotation_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
+            // Mesma etapa do tamanho do time: como são as partidas (set único é o padrão).
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
+            Text(
+                text = stringResource(Res.string.onboarding_match_format_question),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            com.bismarck.voleimanager.app.ui.components.MatchFormatSelector(selected = matchFormat, onSelect = onMatchFormatSelected)
+            Text(
+                text = stringResource(Res.string.match_format_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -4409,7 +4549,9 @@ fun EmptyStateCard(
     onClearRecent: () -> Unit,
     canUndoLastMatch: Boolean = false,
     onUndoLastMatch: () -> Unit = {},
-    isSpectator: Boolean = false
+    isSpectator: Boolean = false,
+    /** `2 × time`, ou `2 × time − 1` com "time com um a menos" ligado (GroupConfig.minPlayersToStart). */
+    minPlayersToStart: Int = currentTeamSize * 2
 ) {
     var showClearConfirmation by remember { mutableStateOf(false) }
     var showSecondaryMenu by remember { mutableStateOf(false) }
@@ -4437,7 +4579,8 @@ fun EmptyStateCard(
             })
     }
 
-    val minNeeded = currentTeamSize * 2
+    val minNeeded = minPlayersToStart
+    val startsShortHanded = selectedCount == currentTeamSize * 2 - 1 && minNeeded < currentTeamSize * 2
     val selectMinimumPlayers = stringResource(Res.string.select_minimum_players, minNeeded)
     val selectMinimumPlayersLong =
         stringResource(Res.string.select_minimum_players_long, minNeeded)
@@ -4586,6 +4729,8 @@ fun EmptyStateCard(
                 if (!isSpectator) {
                     val emptyStateMessage = if (selectedCount < minNeeded) {
                         stringResource(Res.string.select_minimum_players, minNeeded)
+                    } else if (startsShortHanded) {
+                        stringResource(Res.string.short_team_start_hint, currentTeamSize, currentTeamSize - 1)
                     } else {
                         stringResource(Res.string.click_to_start_match)
                     }
@@ -4804,7 +4949,10 @@ fun PlayerCard(
     onToggleGuaranteedNextMatch: () -> Unit,
     onDelete: () -> Unit,
     onEdit: () -> Unit,
-    isSpectator: Boolean = false
+    isSpectator: Boolean = false,
+    /** Marcado para descansar na próxima partida (só Recreativo/Posições Fixas). */
+    isRestingNextMatch: Boolean = false,
+    onToggleRestNextMatch: (() -> Unit)? = null
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
@@ -4925,6 +5073,23 @@ fun PlayerCard(
                             priorityTint = if (isGuaranteedNextMatch) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
                         )
                     }
+                    if (isRestingNextMatch) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                painter = painterResource(Res.drawable.zzz_rest),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(with(LocalDensity.current) { MaterialTheme.typography.bodyMedium.fontSize.toDp() })
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(Res.string.resting_next_match_label),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                    }
                     if (showElo) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -4994,6 +5159,19 @@ fun PlayerCard(
                     onClick = { showMenu = false; onToggleGuaranteedNextMatch() },
                     leadingIcon = { Icon(Icons.Default.PlayArrow, null) }
                 )
+                if (onToggleRestNextMatch != null) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(
+                                    if (isRestingNextMatch) Res.string.remove_rest_next_match else Res.string.rest_next_match
+                                )
+                            )
+                        },
+                        onClick = { showMenu = false; onToggleRestNextMatch() },
+                        leadingIcon = { Icon(painterResource(Res.drawable.zzz_rest), null, modifier = Modifier.size(24.dp)) }
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text(stringResource(Res.string.edit)) },
                     onClick = { showMenu = false; onEdit() },
@@ -5202,5 +5380,70 @@ fun RepeatingScoreButton(
         contentAlignment = Alignment.Center
     ) {
         content()
+    }
+}
+
+
+/**
+ * Faixa de sets da partida em melhor de 3/5 (Recreativo/Posições Fixas): placar em sets e as
+ * parciais já fechadas, sempre do ponto de vista do Time A × Time B.
+ */
+@Composable
+private fun MatchSetsStrip(sets: List<Pair<Int, Int>>, scoreA: Int, scoreB: Int, setsToWin: Int, nameA: String, nameB: String) {
+    val (setsA, setsB) = com.bismarck.voleimanager.app.util.TournamentEngine.setsWon(sets)
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            stringResource(Res.string.match_sets_summary, sets.size + 1, setsA, setsB, setsToWin),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold
+        )
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            sets.forEachIndexed { index, (a, b) ->
+                SetScoreChip(index + 1, if (a > b) nameA else nameB, "$a–$b", SetScoreChipState.CLOSED)
+            }
+            SetScoreChip(sets.size + 1, null, "$scoreA–$scoreB", SetScoreChipState.CURRENT)
+        }
+    }
+}
+
+internal enum class SetScoreChipState { CLOSED, CURRENT }
+
+/**
+ * Cartãozinho de um set: "SET 1", o time que venceu (uma linha, com reticências) e o placar.
+ * O set em andamento tem só contorno e deixa a linha do vencedor em branco (mesma altura).
+ */
+@Composable
+internal fun SetScoreChip(setNumber: Int, winnerName: String?, score: String, state: SetScoreChipState) {
+    val (bg, fg) = when (state) {
+        SetScoreChipState.CLOSED -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+        SetScoreChipState.CURRENT -> Color.Transparent to MaterialTheme.colorScheme.primary
+    }
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .widthIn(min = 64.dp, max = 112.dp)
+            .clip(shape)
+            .background(bg)
+            .then(if (state == SetScoreChipState.CURRENT) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Text(stringResource(Res.string.tournament_set_n, setNumber).uppercase(), style = MaterialTheme.typography.labelSmall, color = fg)
+        Text(
+            winnerName.orEmpty(),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = fg,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(score, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = fg)
     }
 }

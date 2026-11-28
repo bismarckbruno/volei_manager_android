@@ -7,10 +7,14 @@ jogadores presentes suficientes para fechar os dois times no `teamSize` configur
 nunca reduz o `teamSize` sozinho** (isso é sempre manual, ver
 [`01-ciclo-de-vida-do-grupo.md`](./01-ciclo-de-vida-do-grupo.md#12-conversão-de-tipo-de-grupo-e-mudança-de-tamanho-de-time)).
 
+Com a opção **"Permitir time com um a menos"** (Regras do grupo, desligada por padrão), bastam
+`2N − 1` presentes: entram `min(presentes, 2N)` jogadores e um dos times fica com `N − 1`. A
+montagem manual também passa a aceitar 1 jogador de diferença.
+
 ```mermaid
 %% fonte: VoleiViewModel.kt:startNewAutomaticGame
 flowchart TD
-    A(["Organizador toca em 'Iniciar jogo'"]) --> B{"presentes &ge; teamSize * 2 ?"}
+    A(["Organizador toca em 'Iniciar jogo'"]) --> B{"presentes &ge; minPlayersToStart ?<br/>(2N, ou 2N − 1 com<br/>'time com um a menos' ligado)"}
     B -- não --> Z["Botão fica bloqueado /<br/>mostra quantos jogadores faltam"]
     B -- sim --> C["Aplica pedágio pendente<br/>a quem ainda não tem o de hoje"]
     C --> D["Agrupa e intercala o pool pelo<br/>nº de jogos efetivos hoje<br/>(quem jogou menos entra primeiro)"]

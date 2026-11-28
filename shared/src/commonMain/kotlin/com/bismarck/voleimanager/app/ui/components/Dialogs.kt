@@ -28,6 +28,12 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.Person
@@ -70,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import com.bismarck.voleimanager.app.data.model.BalancingMode
 import com.bismarck.voleimanager.app.data.model.Player
 import com.bismarck.voleimanager.app.data.model.GroupType
+import com.bismarck.voleimanager.app.data.model.MatchFormat
 import com.bismarck.voleimanager.app.data.model.SetterSystem
 import com.bismarck.voleimanager.app.data.model.PlayerPosition
 import com.bismarck.voleimanager.app.ui.viewmodel.MAX_GROUP_NAME_LENGTH
@@ -326,7 +333,10 @@ fun SubstitutionDialog(
     assignedPositions: Map<Int, PlayerPosition>,
     assignedSlotIndices: Map<Int, Int>,
     onDismiss: () -> Unit,
-    onConfirm: (Player) -> Unit
+    onConfirm: (Player) -> Unit,
+    /** Nome do time de destino quando [playerOut] pode só mudar de time (time com um a menos). */
+    moveToOtherTeamLabel: String? = null,
+    onMoveToOtherTeam: (() -> Unit)? = null
 ) {
     val waiting_parentheses = stringResource(Res.string.waiting_parentheses)
     val team_a_parentheses = stringResource(Res.string.team_a_parentheses)
@@ -392,11 +402,28 @@ fun SubstitutionDialog(
         title = { Text(stringResource(Res.string.replace_player, playerOut.name)) },
         text = {
             if (allOptions.isEmpty()) {
-                Text(stringResource(Res.string.no_players_swap))
+                Column {
+                    if (onMoveToOtherTeam != null && moveToOtherTeamLabel != null) {
+                        OutlinedButton(onClick = onMoveToOtherTeam, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                            Text(stringResource(Res.string.move_to_other_team, moveToOtherTeamLabel))
+                        }
+                    }
+                    Text(stringResource(Res.string.no_players_swap))
+                }
             } else {
                 val listState = rememberLazyListState()
                 val itemShape = RoundedCornerShape(12.dp)
                 Column {
+                    if (onMoveToOtherTeam != null && moveToOtherTeamLabel != null) {
+                        OutlinedButton(
+                            onClick = onMoveToOtherTeam,
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                        ) {
+                            Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(Res.string.move_to_other_team, moveToOtherTeamLabel))
+                        }
+                    }
                     Text(
                         text = selectedOption?.let {
                             stringResource(
@@ -834,9 +861,11 @@ fun GroupConfigDialog(
     initialGroupType: String = GroupType.RECREATIONAL.name,
     initialGuaranteeSetter: Boolean = true,
     initialSetterSystem: String = SetterSystem.FIVE_ONE.name,
+    initialAllowShortTeam: Boolean = false,
+    initialMatchFormat: String = MatchFormat.BO1.name,
     isGameInProgress: Boolean = false,
     onDismiss: () -> Unit,
-    onConfirm: (Int, Int, Boolean, Boolean, String, String, Boolean, String) -> Unit
+    onConfirm: (Int, Int, Boolean, Boolean, String, String, Boolean, String, Boolean, String) -> Unit
 ) {
     val initialType = GroupType.fromStoredValue(initialGroupType)
     var groupType by remember { mutableStateOf(initialType) }
@@ -847,6 +876,8 @@ fun GroupConfigDialog(
     var balancingMode by remember { mutableStateOf(initialBalancingMode) }
     var guaranteeSetter by remember { mutableStateOf(initialGuaranteeSetter) }
     var setterSystem by remember { mutableStateOf(SetterSystem.fromStoredValue(initialSetterSystem)) }
+    var allowShortTeam by remember { mutableStateOf(initialAllowShortTeam) }
+    var matchFormat by remember { mutableStateOf(MatchFormat.fromStoredValue(initialMatchFormat)) }
     var showTypeChangeConfirmation by remember { mutableStateOf(false) }
 
     val isLandscape = rememberIsLandscape()
@@ -871,7 +902,9 @@ fun GroupConfigDialog(
             balancingMode,
             groupType.name,
             guaranteeSetter || forcesGuaranteeSetter,
-            setterSystem.name
+            setterSystem.name,
+            allowShortTeam && !groupType.isTournament,
+            matchFormat.name
         )
     }
 
@@ -921,7 +954,7 @@ fun GroupConfigDialog(
                     val previousType = groupType
                     groupType = type
                     teamSize = type.coerceTeamSize(teamSize.roundToInt()).toFloat()
-                    victoryLimit = victoryLimit.roundToInt().coerceIn(2, type.maxTeamSize).toFloat()
+                    victoryLimit = victoryLimit.roundToInt().coerceIn(2, type.maxVictoryLimit).toFloat()
                     if (!type.supportsPriority) {
                         priorityEnabled = false
                     } else if (!previousType.supportsPriority) {
@@ -1009,9 +1042,9 @@ fun GroupConfigDialog(
         )
         Slider(
             value = victoryLimit,
-            onValueChange = { victoryLimit = it.coerceIn(2f, groupType.maxTeamSize.toFloat()) },
-            valueRange = 2f..groupType.maxTeamSize.toFloat(),
-            steps = groupType.maxTeamSize - 3
+            onValueChange = { victoryLimit = it.coerceIn(2f, groupType.maxVictoryLimit.toFloat()) },
+            valueRange = 2f..groupType.maxVictoryLimit.toFloat(),
+            steps = groupType.maxVictoryLimit - 3
         )
         }
 
@@ -1088,6 +1121,29 @@ fun GroupConfigDialog(
             )
             Spacer(Modifier.height(8.dp))
         }
+        // Time com um a menos (ex.: 6×5 com 11 presentes): opção explícita, desligada por padrão.
+        if (!groupType.isTournament) {
+            TooltipToggleRow(
+                label = stringResource(Res.string.allow_short_team),
+                tooltip = stringResource(
+                    Res.string.allow_short_team_tooltip,
+                    teamSize.roundToInt(),
+                    (teamSize.roundToInt() - 1).coerceAtLeast(1),
+                    teamSize.roundToInt() * 2 - 1
+                ),
+                checked = allowShortTeam,
+                onCheckedChange = { allowShortTeam = it },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.PersonRemove,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            )
+            Spacer(Modifier.height(8.dp))
+        }
         TooltipToggleRow(
             label = stringResource(Res.string.use_score),
             tooltip = stringResource(Res.string.use_score_tooltip),
@@ -1102,6 +1158,19 @@ fun GroupConfigDialog(
                 )
             }
         )
+        // Formato da partida (jogo rotativo): set único (padrão), melhor de 3 ou de 5.
+        if (!groupType.isTournament) {
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(Res.string.match_format_title), fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(8.dp))
+            MatchFormatSelector(selected = matchFormat, onSelect = { matchFormat = it })
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(if (scoreEnabled) Res.string.match_format_hint else Res.string.match_format_needs_score),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (scoreEnabled || matchFormat == MatchFormat.BO1) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.tertiary
+            )
+        }
     }
 
     AlertDialog(
@@ -2486,3 +2555,24 @@ fun AvatarCropDialog(
     )
 }
 
+
+
+/** Set único / melhor de 3 / melhor de 5 (regras do grupo e onboarding). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MatchFormatSelector(selected: MatchFormat, onSelect: (MatchFormat) -> Unit) {
+    val options = listOf(
+        MatchFormat.BO1 to stringResource(Res.string.tournament_bo1),
+        MatchFormat.BO3 to stringResource(Res.string.tournament_bo3),
+        MatchFormat.BO5 to stringResource(Res.string.tournament_bo5)
+    )
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, (value, label) ->
+            SegmentedButton(
+                selected = value == selected,
+                onClick = { onSelect(value) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size)
+            ) { Text(label, maxLines = 1) }
+        }
+    }
+}

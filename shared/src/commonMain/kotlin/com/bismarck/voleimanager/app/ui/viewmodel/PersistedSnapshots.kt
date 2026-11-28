@@ -50,6 +50,8 @@ data class GameStateSnapshot(
     val rebalancedPlayerIds: List<Int> = emptyList(),
     val autoSelectedLoserPlayerIds: List<Int> = emptyList(),
     val guaranteedNextMatchPlayerIds: List<Int> = emptyList(),
+    /** Jogadores que pediram para descansar na próxima partida (ver `toggleRestNextMatchPlayer`). */
+    val restNextMatchPlayerIds: List<Int> = emptyList(),
     val lastScoringTeam: String? = null,
     val rotationRequiredForTeam: String? = null,
     val servingTeam: String? = null,
@@ -58,7 +60,9 @@ data class GameStateSnapshot(
     val assignedPositions: Map<Int, String> = emptyMap(),
     /** Índice da vaga ocupada por cada jogador dentro do próprio time (0 = topo do card base). */
     val assignedSlotIndices: Map<Int, Int> = emptyMap(),
-    val compositionIncomplete: Boolean = false
+    val compositionIncomplete: Boolean = false,
+    /** Sets já fechados da partida em andamento ("25-20;18-25"), em melhor de 3/5. */
+    val setScores: String? = null
 )
 
 /**

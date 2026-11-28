@@ -67,12 +67,16 @@ object TournamentEngine {
      *
      * Cada jogador vai para o time com menos jogadores e, no empate, o de menor Elo somado —
      * percorrendo do mais forte para o mais fraco, isso aproxima as médias de Elo dos times.
+     *
+     * Antes de tudo entram os "cabeças de time" ([captainIds]): no máximo um por time (os de
+     * maior Elo, se houver mais cabeças que times; os que sobram entram como os demais).
      */
     fun drawBalancedTeams(
         players: List<Player>,
         teamCount: Int,
         usesPositions: Boolean,
         usePriority: Boolean,
+        captainIds: Set<Int> = emptySet(),
         random: kotlin.random.Random = kotlin.random.Random.Default
     ): List<List<Player>> {
         if (teamCount <= 0) return emptyList()
@@ -82,21 +86,30 @@ object TournamentEngine {
             usePriority -> { p -> p.isPriority }
             else -> { _ -> false }
         }
-        val anchors = shuffled.filter(isAnchor).sortedByDescending { it.elo }
-        val others = shuffled.filterNot(isAnchor).sortedByDescending { it.elo }
+        val captains = shuffled.filter { it.id in captainIds }.sortedByDescending { it.elo }.take(teamCount)
+        val captainSet = captains.map { it.id }.toSet()
+        val rest = shuffled.filterNot { it.id in captainSet }
+        val anchors = rest.filter(isAnchor).sortedByDescending { it.elo }
+        val others = rest.filterNot(isAnchor).sortedByDescending { it.elo }
         val teams = List(teamCount) { mutableListOf<Player>() }
-        fun place(p: Player) {
+        fun place(p: Player, avoidTeamsWithAnchor: Boolean = false) {
             val target = teams.withIndex().minWith(
-                compareBy<IndexedValue<MutableList<Player>>> { it.value.size }
+                compareBy<IndexedValue<MutableList<Player>>> { team ->
+                    if (avoidTeamsWithAnchor && team.value.any(isAnchor)) 1 else 0
+                }
+                    .thenBy { it.value.size }
                     .thenBy { team -> team.value.sumOf { it.elo } }
                     .thenBy { it.index }
             )
             target.value.add(p)
         }
-        // Âncoras: no máximo uma por time na primeira passada, o restante entra como os demais.
-        val firstAnchors = anchors.take(teamCount)
-        firstAnchors.forEach(::place)
-        (anchors.drop(teamCount) + others).sortedByDescending { it.elo }.forEach(::place)
+        captains.forEach { place(it) }
+        // Âncoras: no máximo uma por time na primeira passada (de preferência em times cujo cabeça
+        // não é âncora), o restante entra como os demais.
+        val anchorSlots = (teamCount - teams.count { team -> team.any(isAnchor) }).coerceAtLeast(0)
+        val firstAnchors = anchors.take(anchorSlots)
+        firstAnchors.forEach { place(it, avoidTeamsWithAnchor = true) }
+        (anchors.drop(anchorSlots) + others).sortedByDescending { it.elo }.forEach { place(it) }
         return teams
     }
 

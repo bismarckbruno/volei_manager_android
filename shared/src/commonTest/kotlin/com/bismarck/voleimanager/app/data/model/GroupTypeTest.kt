@@ -9,7 +9,7 @@ class GroupTypeTest {
 
     @Test
     fun teamSizeRangesMatchEachMode() {
-        assertEquals(2..6, GroupType.RECREATIONAL.teamSizeRange)
+        assertEquals(2..7, GroupType.RECREATIONAL.teamSizeRange)
         assertEquals(2..7, GroupType.FIXED_POSITIONS.teamSizeRange)
         assertEquals(2..14, GroupType.TOURNAMENT_RECREATIONAL.teamSizeRange)
         assertEquals(2..14, GroupType.TOURNAMENT_PRO.teamSizeRange)
@@ -33,7 +33,8 @@ class GroupTypeTest {
 
     @Test
     fun coerceTeamSizeClampsToModeRange() {
-        assertEquals(6, GroupType.RECREATIONAL.coerceTeamSize(7))
+        assertEquals(7, GroupType.RECREATIONAL.coerceTeamSize(8))
+        assertEquals(7, GroupType.RECREATIONAL.maxVictoryLimit)
         assertEquals(7, GroupType.FIXED_POSITIONS.coerceTeamSize(7))
         assertEquals(2, GroupType.FIXED_POSITIONS.coerceTeamSize(1))
         assertEquals(14, GroupType.TOURNAMENT_PRO.coerceTeamSize(20))
