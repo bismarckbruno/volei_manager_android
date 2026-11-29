@@ -492,7 +492,7 @@
     <string name="no_player_waiting">Ningún jugador en la cola de espera</string>
     <string name="collapse">Colapsar</string>
     <string name="assemble_teams">Formar equipos</string>
-    <string name="select_equal_number">Seleccione un número igual de personas en cada equipo (mín. 2 y máx. 6)</string>
+    <string name="select_equal_number">Seleccione un número igual de personas en cada equipo (mín. 2 y máx. 7)</string>
     <string name="to_start_add_players">Para comenzar, agrega jugadores con el botón "+" en la esquina superior derecha de la pantalla</string>
     <string name="onboarding_team_size_question">¿Cuántas personas jugarán en cada equipo?</string>
     <string name="onboarding_team_size_hint">Puedes cambiar esta configuración más tarde en el menú lateral en "Reglas del grupo".</string>

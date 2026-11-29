@@ -493,7 +493,7 @@
     <string name="no_player_waiting">Nenhum jogador na fila de espera</string>
     <string name="collapse">Recolher</string>
     <string name="assemble_teams">Montar times</string>
-    <string name="select_equal_number">Selecione um número igual de pessoas em cada time (mín. 2 e máx. 6)</string>
+    <string name="select_equal_number">Selecione um número igual de pessoas em cada time (mín. 2 e máx. 7)</string>
     <string name="to_start_add_players">Para começar, adicione jogadores no botão "+" no canto superior direito da tela</string>
     <string name="onboarding_team_size_question">Quantas pessoas vão jogar em cada time?</string>
     <string name="onboarding_team_size_hint">Você pode alterar essa configuração depois na aba lateral em "Regras do grupo".</string>

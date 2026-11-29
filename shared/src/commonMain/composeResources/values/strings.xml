@@ -493,7 +493,7 @@
     <string name="no_player_waiting">No player in the waiting queue</string>
     <string name="collapse">Collapse</string>
     <string name="assemble_teams">Assemble teams</string>
-    <string name="select_equal_number">Select an equal number of people on each team (min. 2 and max. 6)</string>
+    <string name="select_equal_number">Select an equal number of people on each team (min. 2 and max. 7)</string>
     <string name="to_start_add_players">To get started, add players using the "+" button in the top‑right corner of the screen</string>
     <string name="onboarding_team_size_question">How many people will play on each team?</string>
     <string name="onboarding_team_size_hint">You can change this setting later in the side menu under "Group rules".</string>
