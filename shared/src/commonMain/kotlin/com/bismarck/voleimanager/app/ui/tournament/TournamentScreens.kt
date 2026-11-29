@@ -360,7 +360,8 @@ fun TournamentDashboard(
                                         DashboardTab.STANDINGS -> Res.string.tournament_tab_standings
                                     }
                                 ),
-                                maxLines = 1
+                                maxLines = 2,
+                                textAlign = TextAlign.Center
                             )
                         }
                     )

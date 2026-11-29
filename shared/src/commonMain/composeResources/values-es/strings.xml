@@ -433,7 +433,7 @@
     <string name="faq_q14">¿Cómo funcionan los tipos de grupo?</string>
     <string name="faq_a14_col1">Tipo de grupo</string>
     <string name="faq_a14_col2">Cómo funciona</string>
-    <string name="faq_a14_table">Recreativo|Dos equipos de 2 a 6 jugadores, sin posiciones fijas. El balanceo usa el Elo y la marca de prioridad.\nPosiciones Fijas|Dos equipos de 2 a 7 jugadores; cada jugador registra una posición preferida y una segunda, y los equipos respetan la composición mínima de ese tamaño.\nCampeonato (recreativo y pro)|Ya existen en la app, pero todavía no se pueden elegir.</string>
+    <string name="faq_a14_table">Recreativo|Dos equipos de 2 a 7 jugadores, sin posiciones fijas. El balanceo usa el Elo y la marca de prioridad.\nPosiciones Fijas|Dos equipos de 2 a 7 jugadores; cada jugador registra una posición preferida y una segunda, y los equipos respetan la composición mínima de ese tamaño.\nCampeonato (recreativo y pro)|Ya existen en la app, pero todavía no se pueden elegir.</string>
     <string name="faq_q5">¿Cómo elige la app quién juega el próximo partido?</string>
     <string name="faq_a5">En grupos Recreativos, la app selecciona a los primeros jugadores de la fila de espera, ordenados de forma alternada según su nivel, para armar equipos equilibrados por Elo (respetando la marca de Prioridad, cuando está activa). En grupos de Posiciones Fijas, también se respeta el orden de la fila, pero cada puesto se completa desde la posición más restrictiva, equilibrando el Elo entre quienes sirven para cada puesto. En ambos casos, puedes reordenar la fila o hacer sustituciones manualmente, si lo necesitas.</string>
     <string name="faq_q6">¿Cuál es la diferencia entre los modos de balance?</string>
@@ -528,7 +528,7 @@
     <string name="onboarding_position_description">- Registra la posición preferida (y opcionalmente la secundaria) del jugador: Armador, Punta, Central, Opuesto o Líbero.\n- Déjalo vacío si aún no conoces la posición del jugador.</string>
     <string name="group_type_title">Tipo de grupo</string>
     <string name="group_type_recreational">Recreativo</string>
-    <string name="group_type_recreational_desc">Dos equipos de 2 a 6 jugadores, sin posiciones fijas. El balanceo usa el Elo y la marca de prioridad.</string>
+    <string name="group_type_recreational_desc">Dos equipos de 2 a 7 jugadores, sin posiciones fijas. El balanceo usa el Elo y la marca de prioridad.</string>
     <string name="group_type_fixed_positions">Posiciones fijas</string>
     <string name="group_type_fixed_positions_desc">Dos equipos de 2 a 7 jugadores. Cada jugador registra una posición preferida y una segunda, y los equipos respetan la composición mínima.</string>
     <string name="onboarding_group_type_question">¿Cómo va a jugar el grupo?</string>
@@ -870,4 +870,10 @@
     <string name="rest_next_match">Descansar el próximo partido</string>
     <string name="remove_rest_next_match">Cancelar descanso</string>
     <string name="resting_next_match_label">Descansa en el próximo</string>
+    <string name="increase_score_of">Aumentar marcador del %1$s</string>
+    <string name="decrease_score_of">Disminuir marcador del %1$s</string>
+    <string name="tournament_captain_mark">Marcar como cabeza de equipo</string>
+    <string name="tournament_captain_unmark">Quitar cabeza de equipo</string>
+    <string name="header_action_center_scoreboard">Centrar el marcador</string>
+    <string name="header_action_group_summary">Mostrar resumen del grupo</string>
 </resources>

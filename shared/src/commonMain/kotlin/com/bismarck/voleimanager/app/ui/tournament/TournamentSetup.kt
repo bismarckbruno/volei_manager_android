@@ -11,6 +11,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -587,9 +593,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.participantsStep(
 /** Selo "C" de cabeça de time (como a braçadeira de capitão). */
 @Composable
 internal fun CaptainBadge(modifier: Modifier = Modifier) {
+    val label = stringResource(Res.string.tournament_captain)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
+            .clearAndSetSemantics { contentDescription = label }
             .size(18.dp)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.tertiary)
@@ -614,6 +622,7 @@ private fun ParticipantRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
+    val captainActionLabel = stringResource(if (isCaptain) Res.string.tournament_captain_unmark else Res.string.tournament_captain_mark)
     val shape = RoundedCornerShape(12.dp)
     Card(
         shape = shape,
@@ -625,11 +634,18 @@ private fun ParticipantRow(
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape)
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .combinedClickable(
+                    role = Role.Checkbox,
+                    onLongClickLabel = captainActionLabel,
+                    onClick = onClick,
+                    onLongClick = onLongClick
+                )
+                .semantics { toggleableState = ToggleableState(selected) }
                 .padding(end = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Checkbox(checked = selected, onCheckedChange = { onClick() })
+            // A linha é o checkbox: um foco só no TalkBack.
+            Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(player.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))

@@ -27,6 +27,14 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.mutableIntStateOf
@@ -2246,10 +2254,11 @@ internal fun VsSwapButton(
         modifier = modifier
             .size(48.dp)
             .clip(CircleShape)
-            .clickable(onClickLabel = switchTeamsLabel) {
+            .clickable(onClickLabel = switchTeamsLabel, role = Role.Button) {
                 rotationTurns++
                 onClick()
-            },
+            }
+            .semantics { contentDescription = switchTeamsLabel },
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -2265,7 +2274,7 @@ internal fun VsSwapButton(
         )
         Icon(
             painter = painterResource(Res.drawable.vs_text),
-            contentDescription = "versus",
+            contentDescription = null,
             modifier = Modifier.size(48.dp),
             tint = vsColor
         )
@@ -2582,6 +2591,9 @@ private fun BigScoreCard(
                 // card width); the outer zone (2/3) increases it. Placed behind the content
                 // so the streak chip, point icon and victory button (each individually
                 // clickable) still intercept their own taps.
+                // As zonas não têm conteúdo visível: rótulo e ação explícitos para o TalkBack.
+                val increaseLabel = stringResource(Res.string.increase_score_of, name)
+                val decreaseLabel = stringResource(Res.string.decrease_score_of, name)
                 Row(modifier = Modifier.matchParentSize()) {
                     val incrementZone = @Composable {
                         Box(
@@ -2592,6 +2604,11 @@ private fun BigScoreCard(
                                     onTrigger = onIncrementScore,
                                     canRepeat = { score < 99 }
                                 )
+                                .semantics {
+                                    contentDescription = increaseLabel
+                                    role = Role.Button
+                                    onClick(label = increaseLabel) { onIncrementScore(); true }
+                                }
                         )
                     }
                     val decrementZone = @Composable {
@@ -2603,6 +2620,11 @@ private fun BigScoreCard(
                                     onTrigger = onDecrementScore,
                                     canRepeat = { score > 0 }
                                 )
+                                .semantics {
+                                    contentDescription = decreaseLabel
+                                    role = Role.Button
+                                    onClick(label = decreaseLabel) { onDecrementScore(); true }
+                                }
                         )
                     }
                     if (isLeftCard) {
@@ -3849,11 +3871,14 @@ private fun ScoreValueIndicatorContent(
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
+    // Os anéis são só visuais: o mesmo texto da dica vira o estado lido pelo TalkBack.
+    val indicatorState = tooltipText?.takeIf { showRotationIndicator || showLatestPointBorder }
     val scoreContent: @Composable () -> Unit = {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .defaultMinSize(minWidth = circleSize, minHeight = circleSize)
+                .then(if (indicatorState != null) Modifier.semantics { stateDescription = indicatorState } else Modifier)
         ) {
             when {
                 showRotationIndicator -> {
@@ -4956,6 +4981,7 @@ fun PlayerCard(
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
+    val playerOptionsLabel = stringResource(Res.string.options_menu)
     val locale = currentLanguage()
     val isLandscape = rememberIsLandscape()
     val cardShape = RoundedCornerShape(12.dp)
@@ -4999,13 +5025,17 @@ fun PlayerCard(
                         if (isSpectator) {
                             Modifier
                         } else {
-                            Modifier.combinedClickable(
-                                onClick = onTogglePresence,
-                                onLongClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    showMenu = true
-                                }
-                            )
+                            Modifier
+                                .combinedClickable(
+                                    role = Role.Checkbox,
+                                    onLongClickLabel = playerOptionsLabel,
+                                    onClick = onTogglePresence,
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        showMenu = true
+                                    }
+                                )
+                                .semantics { toggleableState = ToggleableState(isPresent) }
                         }
                     )
                     .padding(start = 2.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
@@ -5033,9 +5063,11 @@ fun PlayerCard(
                         )
                     }
                 } else {
+                    // Sem onCheckedChange: a linha inteira é o checkbox (um foco só no TalkBack).
                     Checkbox(
                         checked = isPresent,
-                        onCheckedChange = { onTogglePresence() },
+                        onCheckedChange = null,
+                        modifier = Modifier.padding(12.dp),
                         colors = CheckboxDefaults.colors(
                             checkedColor = if(isGuaranteedNextMatch) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
                             uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant

@@ -29,6 +29,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -1952,6 +1955,8 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
                     } else {
                         null
                     },
+                    doubleTapActionLabel = stringResource(Res.string.header_action_center_scoreboard),
+                    longPressActionLabel = stringResource(Res.string.header_action_group_summary),
                     onLongPress = if (selectedGroup != null) {
                         {
                             headerTooltipScope.launch {
@@ -2662,8 +2667,15 @@ private fun FlexibleTopAppBar(
     actions: @Composable RowScope.() -> Unit = {},
     onTap: (() -> Unit)? = null,
     onDoubleTap: (() -> Unit)? = null,
-    onLongPress: (() -> Unit)? = null
+    onLongPress: (() -> Unit)? = null,
+    doubleTapActionLabel: String? = null,
+    longPressActionLabel: String? = null
 ) {
+    // Gestos do cabeçalho (toque duplo/longo) também como ações do TalkBack.
+    val headerActions = buildList {
+        if (onDoubleTap != null && doubleTapActionLabel != null) add(CustomAccessibilityAction(doubleTapActionLabel) { onDoubleTap(); true })
+        if (onLongPress != null && longPressActionLabel != null) add(CustomAccessibilityAction(longPressActionLabel) { onLongPress(); true })
+    }
     Surface(
         color = MaterialTheme.colorScheme.surface,
     ) {
@@ -2673,6 +2685,7 @@ private fun FlexibleTopAppBar(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
                 .padding(vertical = 8.dp)
                 .heightIn(min = 64.dp)
+                .then(if (headerActions.isNotEmpty()) Modifier.semantics { customActions = headerActions } else Modifier)
                 .then(
                     if (onTap != null || onDoubleTap != null || onLongPress != null) {
                         Modifier.pointerInput(onTap, onDoubleTap, onLongPress) {

@@ -433,7 +433,7 @@
     <string name="faq_q14">What are the group types?</string>
     <string name="faq_a14_col1">Group type</string>
     <string name="faq_a14_col2">How it works</string>
-    <string name="faq_a14_table">Recreational|Two teams of 2 to 6 players, no fixed positions. Balancing uses Elo and the priority flag.\nFixed Positions|Two teams of 2 to 7 players. Each player registers a preferred and a second position, and teams respect the minimum composition for that team size.\nTournament (recreational &amp; pro)|Already exist in the app, but not available to choose yet.</string>
+    <string name="faq_a14_table">Recreational|Two teams of 2 to 7 players, no fixed positions. Balancing uses Elo and the priority flag.\nFixed Positions|Two teams of 2 to 7 players. Each player registers a preferred and a second position, and teams respect the minimum composition for that team size.\nTournament (recreational &amp; pro)|Already exist in the app, but not available to choose yet.</string>
     <string name="faq_q5">How does the app choose who plays the next match?</string>
     <string name="faq_a5">In Recreational groups, the app picks the top players from the queue, ordered in alternating skill levels, to create Elo-balanced teams (respecting the Priority flag when it's enabled). In Fixed Positions groups, the queue order is also respected, but each required slot is filled starting from the most restrictive position, balancing Elo among the players who fit each slot. In both cases, you can reorder the queue or make substitutions manually, if needed.</string>
     <string name="faq_q6">What is the difference between balancing modes?</string>
@@ -529,7 +529,7 @@
     <string name="onboarding_position_description">- Register the player's preferred (and optionally second) position: Setter, Outside Hitter, Middle Blocker, Opposite, or Libero.\n- Leave it empty if you don't know the player's position yet.</string>
     <string name="group_type_title">Group type</string>
     <string name="group_type_recreational">Recreational</string>
-    <string name="group_type_recreational_desc">Two teams of 2 to 6 players, no fixed positions. Balancing uses Elo and the priority flag.</string>
+    <string name="group_type_recreational_desc">Two teams of 2 to 7 players, no fixed positions. Balancing uses Elo and the priority flag.</string>
     <string name="group_type_fixed_positions">Fixed positions</string>
     <string name="group_type_fixed_positions_desc">Two teams of 2 to 7 players. Each player registers a preferred and a second position, and teams respect the minimum composition.</string>
     <string name="onboarding_group_type_question">How will the group play?</string>
@@ -870,4 +870,10 @@
     <string name="rest_next_match">Rest next match</string>
     <string name="remove_rest_next_match">Cancel rest</string>
     <string name="resting_next_match_label">Resting next match</string>
+    <string name="increase_score_of">Increase %1$s score</string>
+    <string name="decrease_score_of">Decrease %1$s score</string>
+    <string name="tournament_captain_mark">Mark as team captain</string>
+    <string name="tournament_captain_unmark">Remove team captain</string>
+    <string name="header_action_center_scoreboard">Center the scoreboard</string>
+    <string name="header_action_group_summary">Show group summary</string>
 </resources>
