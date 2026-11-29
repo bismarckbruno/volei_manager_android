@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -316,7 +318,12 @@ fun TournamentSetupWizard(viewModel: VoleiViewModel, showElo: Boolean, onAddPlay
     val limitIfSelected = stringResource(Res.string.tournament_captain_limit, TournamentEngine.teamCountFor(selectedNow, config.teamSize))
     val limitIfNew = stringResource(Res.string.tournament_captain_limit, TournamentEngine.teamCountFor(selectedNow + 1, config.teamSize))
     if (copyingPlayers) {
-        CopyPlayersFromGroupDialog(tm = tm, showElo = showElo, onDismiss = { copyingPlayers = false })
+        CopyPlayersFromGroupDialog(
+            tm = tm,
+            showElo = showElo,
+            existingNames = players.map { it.name.trim().lowercase() }.toSet(),
+            onDismiss = { copyingPlayers = false }
+        )
     }
 
     editingTeam?.let { team ->
@@ -854,6 +861,8 @@ private fun PreviewStep(view: TournamentView, config: GroupConfig, onBack: () ->
 internal fun CopyPlayersFromGroupDialog(
     tm: com.bismarck.voleimanager.app.ui.viewmodel.TournamentManager,
     showElo: Boolean,
+    /** Nomes (minúsculos, sem espaços nas pontas) que já existem neste grupo: aparecem inativos. */
+    existingNames: Set<String> = emptySet(),
     onDismiss: () -> Unit
 ) {
     var groups by remember { mutableStateOf<List<String>?>(null) }
@@ -888,28 +897,52 @@ internal fun CopyPlayersFromGroupDialog(
                         }
                     }
                 } else {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    // Quem já está neste grupo (mesmo nome) não é copiado de novo: aparece inativo.
+                    val alreadyHere = sourcePlayers.filter { it.name.trim().lowercase() in existingNames }.map { it.id }.toSet()
+                    val copiable = sourcePlayers.filter { it.id !in alreadyHere }
+                    if (copiable.isEmpty() && sourcePlayers.isNotEmpty()) {
                         Text(
-                            stringResource(Res.string.tournament_selected_of, checked.size, sourcePlayers.size),
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.weight(1f)
+                            stringResource(Res.string.tournament_copy_all_already_here),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 8.dp)
                         )
-                        val all = sourcePlayers.isNotEmpty() && checked.size == sourcePlayers.size
-                        TextButton(onClick = { checked = if (all) emptySet() else sourcePlayers.map { it.id }.toSet() }) {
-                            Text(stringResource(if (all) Res.string.tournament_clear_selection else Res.string.tournament_select_all))
+                    } else {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(Res.string.tournament_selected_of, checked.size, copiable.size),
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.weight(1f)
+                            )
+                            val all = copiable.isNotEmpty() && checked.size == copiable.size
+                            TextButton(onClick = { checked = if (all) emptySet() else copiable.map { it.id }.toSet() }) {
+                                Text(stringResource(if (all) Res.string.tournament_clear_selection else Res.string.tournament_select_all))
+                            }
                         }
                     }
-                    sourcePlayers.forEach { p ->
+                    val alreadyLabel = stringResource(Res.string.tournament_copy_already_here)
+                    // Copiáveis primeiro; os que já estão no grupo vão para o fim da lista.
+                    (copiable + sourcePlayers.filter { it.id in alreadyHere }).forEach { p ->
+                        val inactive = p.id in alreadyHere
+                        val isChecked = inactive || checked.contains(p.id)
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
-                                checked = if (checked.contains(p.id)) checked - p.id else checked + p.id
-                            },
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                                .toggleable(
+                                    value = isChecked,
+                                    enabled = !inactive,
+                                    role = Role.Checkbox,
+                                    onValueChange = { checked = if (it) checked + p.id else checked - p.id }
+                                )
+                                .alpha(if (inactive) 0.38f else 1f),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Checkbox(checked = checked.contains(p.id), onCheckedChange = {
-                                checked = if (it) checked + p.id else checked - p.id
-                            })
-                            Text(p.name, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Checkbox(checked = isChecked, onCheckedChange = null, enabled = !inactive, modifier = Modifier.padding(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (inactive) {
+                                    Text(alreadyLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                             if (showElo) {
                                 Text(EloCalculator.formatElo(p.elo), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }

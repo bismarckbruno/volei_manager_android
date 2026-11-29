@@ -1647,7 +1647,7 @@ fun ActiveGameView(
                                 .verticalScroll(landscapeScrollState)
                         ) {
                             if (groupConfig.usesSets) {
-                                MatchSetsStrip(currentSetScores, scoreA, scoreB, groupConfig.format.setsToWin, stringResource(Res.string.team_a), stringResource(Res.string.team_b))
+                                MatchSetsStrip(currentSetScores, scoreA, scoreB, groupConfig.format.setsToWin, stringResource(Res.string.team_a), stringResource(Res.string.team_b), teamAFamily, teamBFamily)
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1844,7 +1844,7 @@ fun ActiveGameView(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (groupConfig.usesSets) {
-                        MatchSetsStrip(currentSetScores, scoreA, scoreB, groupConfig.format.setsToWin, stringResource(Res.string.team_a), stringResource(Res.string.team_b))
+                        MatchSetsStrip(currentSetScores, scoreA, scoreB, groupConfig.format.setsToWin, stringResource(Res.string.team_a), stringResource(Res.string.team_b), teamAFamily, teamBFamily)
                     }
                     Box(
                         modifier = Modifier
@@ -2778,16 +2778,14 @@ private fun BigScoreCard(
                 }
             }
 
-            // Sets fechados pelo time, no canto de dentro (oposto ao botão de vitória).
+            // Sets fechados pelo time, no canto de dentro (oposto ao botão de vitória). Só texto,
+            // sem fundo, para não parecer um botão.
             if (setsWon != null) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .align(if (isLeftCard) Alignment.BottomEnd else Alignment.BottomStart)
-                        .padding(16.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(buttonColor.copy(alpha = 0.16f))
-                        .padding(horizontal = 14.dp, vertical = 4.dp)
+                        .padding(horizontal = 30.dp, vertical = 16.dp)
                 ) {
                     Text(
                         text = stringResource(Res.string.big_score_sets),
@@ -5421,7 +5419,16 @@ fun RepeatingScoreButton(
  * parciais já fechadas, sempre do ponto de vista do Time A × Time B.
  */
 @Composable
-private fun MatchSetsStrip(sets: List<Pair<Int, Int>>, scoreA: Int, scoreB: Int, setsToWin: Int, nameA: String, nameB: String) {
+private fun MatchSetsStrip(
+    sets: List<Pair<Int, Int>>,
+    scoreA: Int,
+    scoreB: Int,
+    setsToWin: Int,
+    nameA: String,
+    nameB: String,
+    familyA: com.bismarck.voleimanager.app.ui.theme.ColorFamily,
+    familyB: com.bismarck.voleimanager.app.ui.theme.ColorFamily
+) {
     val (setsA, setsB) = com.bismarck.voleimanager.app.util.TournamentEngine.setsWon(sets)
     Column(
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -5438,7 +5445,7 @@ private fun MatchSetsStrip(sets: List<Pair<Int, Int>>, scoreA: Int, scoreB: Int,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             sets.forEachIndexed { index, (a, b) ->
-                SetScoreChip(index + 1, if (a > b) nameA else nameB, "$a–$b", SetScoreChipState.CLOSED)
+                SetScoreChip(index + 1, if (a > b) nameA else nameB, "$a–$b", SetScoreChipState.CLOSED, winnerColors = if (a > b) familyA else familyB)
             }
             SetScoreChip(sets.size + 1, null, "$scoreA–$scoreB", SetScoreChipState.CURRENT)
         }
@@ -5449,12 +5456,23 @@ internal enum class SetScoreChipState { CLOSED, CURRENT }
 
 /**
  * Cartãozinho de um set: "SET 1", o time que venceu (uma linha, com reticências) e o placar.
- * O set em andamento tem só contorno e deixa a linha do vencedor em branco (mesma altura).
+ * O set encerrado usa a cor do card do time que venceu ([winnerColors]: Container / On Container);
+ * o set em andamento tem só contorno e deixa a linha do vencedor em branco (mesma altura).
  */
 @Composable
-internal fun SetScoreChip(setNumber: Int, winnerName: String?, score: String, state: SetScoreChipState) {
+internal fun SetScoreChip(
+    setNumber: Int,
+    winnerName: String?,
+    score: String,
+    state: SetScoreChipState,
+    winnerColors: com.bismarck.voleimanager.app.ui.theme.ColorFamily? = null
+) {
     val (bg, fg) = when (state) {
-        SetScoreChipState.CLOSED -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+        SetScoreChipState.CLOSED -> if (winnerColors != null) {
+            winnerColors.colorContainer to winnerColors.onColorContainer
+        } else {
+            MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+        }
         SetScoreChipState.CURRENT -> Color.Transparent to MaterialTheme.colorScheme.primary
     }
     val shape = RoundedCornerShape(12.dp)

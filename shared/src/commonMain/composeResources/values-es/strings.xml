@@ -710,8 +710,8 @@
     <string name="tournament_avg_elo">Elo promedio %1$s</string>
     <string name="tournament_back_to_setup">Volver a la configuración del torneo</string>
     <string name="tournament_bo1">1 set</string>
-    <string name="tournament_bo3">Mejor de 3</string>
-    <string name="tournament_bo5">Mejor de 5</string>
+    <string name="tournament_bo3">Md3</string>
+    <string name="tournament_bo5">Md5</string>
     <string name="tournament_bo1_long">Set único</string>
     <string name="tournament_bo3_long">Mejor de 3 sets</string>
     <string name="tournament_bo5_long">Mejor de 5 sets</string>
@@ -784,7 +784,7 @@
     <string name="tournament_reserves">Suplentes (%1$d)</string>
     <string name="tournament_round_n">Fecha %1$d</string>
     <string name="tournament_rules_question">¿Cómo son los partidos?</string>
-    <string name="tournament_rules_hint">Vale para todos los partidos del torneo.</string>
+    <string name="tournament_rules_hint">Vale para todos los partidos del torneo. Md3 y Md5 = al mejor de 3 y al mejor de 5 sets.</string>
     <string name="tournament_seed">Cabeza de serie</string>
     <string name="tournament_seed_desc">Separa a los equipos fuertes en la llave (0 = ninguno).</string>
     <string name="tournament_select_all">Seleccionar todos</string>
@@ -841,7 +841,7 @@
     <string name="tournament_copy_no_groups">No hay otros grupos en este dispositivo.</string>
     <string name="tournament_copy_n_players">Copiar %1$d</string>
     <string name="match_format_title">Formato del partido</string>
-    <string name="match_format_hint">Set único es el predeterminado. En mejor de 3 o de 5, el botón de victoria cierra el set y el partido termina cuando un equipo gana 2 o 3 sets.</string>
+    <string name="match_format_hint">Md3 y Md5 = al mejor de 3 y al mejor de 5 sets. Set único es el predeterminado; en Md3 o Md5, el botón de victoria cierra el set y el partido termina cuando un equipo gana 2 o 3 sets.</string>
     <string name="match_format_needs_score">Mejor de 3 o de 5 necesita el marcador activado; sin él cada partido es a un set.</string>
     <string name="onboarding_match_format_question">¿Cómo serán los partidos?</string>
     <string name="close_set_for_team">¿Cerrar el set %1$d para el %2$s?</string>
@@ -876,4 +876,6 @@
     <string name="tournament_captain_unmark">Quitar cabeza de equipo</string>
     <string name="header_action_center_scoreboard">Centrar el marcador</string>
     <string name="header_action_group_summary">Mostrar resumen del grupo</string>
+    <string name="tournament_copy_already_here">Ya está en este grupo</string>
+    <string name="tournament_copy_all_already_here">Todos los jugadores de este grupo ya están aquí.</string>
 </resources>

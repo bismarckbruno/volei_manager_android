@@ -710,8 +710,8 @@
     <string name="tournament_avg_elo">Average Elo %1$s</string>
     <string name="tournament_back_to_setup">Back to tournament setup</string>
     <string name="tournament_bo1">1 set</string>
-    <string name="tournament_bo3">Best of 3</string>
-    <string name="tournament_bo5">Best of 5</string>
+    <string name="tournament_bo3">Bo3</string>
+    <string name="tournament_bo5">Bo5</string>
     <string name="tournament_bo1_long">Single set</string>
     <string name="tournament_bo3_long">Best of 3 sets</string>
     <string name="tournament_bo5_long">Best of 5 sets</string>
@@ -784,7 +784,7 @@
     <string name="tournament_reserves">Reserves (%1$d)</string>
     <string name="tournament_round_n">Round %1$d</string>
     <string name="tournament_rules_question">How are the games played?</string>
-    <string name="tournament_rules_hint">Applies to every game of the tournament.</string>
+    <string name="tournament_rules_hint">Applies to every game of the tournament. Bo3 and Bo5 = best of 3 and best of 5 sets.</string>
     <string name="tournament_seed">Seed</string>
     <string name="tournament_seed_desc">Keeps strong teams apart in the bracket (0 = none).</string>
     <string name="tournament_select_all">Select all</string>
@@ -841,7 +841,7 @@
     <string name="tournament_copy_no_groups">There are no other groups on this device.</string>
     <string name="tournament_copy_n_players">Copy %1$d</string>
     <string name="match_format_title">Match format</string>
-    <string name="match_format_hint">Single set is the default. In best of 3 or 5, the victory button closes the set and the match ends when a team wins 2 or 3 sets.</string>
+    <string name="match_format_hint">Bo3 and Bo5 = best of 3 and best of 5 sets. Single set is the default; in Bo3 or Bo5 the victory button closes the set and the match ends when a team wins 2 or 3 sets.</string>
     <string name="match_format_needs_score">Best of 3 or 5 needs the scoreboard on; without it each match is a single set.</string>
     <string name="onboarding_match_format_question">How will the matches be played?</string>
     <string name="close_set_for_team">Close set %1$d for %2$s?</string>
@@ -876,4 +876,6 @@
     <string name="tournament_captain_unmark">Remove team captain</string>
     <string name="header_action_center_scoreboard">Center the scoreboard</string>
     <string name="header_action_group_summary">Show group summary</string>
+    <string name="tournament_copy_already_here">Already in this group</string>
+    <string name="tournament_copy_all_already_here">Everyone from this group is already here.</string>
 </resources>

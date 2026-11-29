@@ -1034,7 +1034,13 @@ fun TournamentMatchScreen(
         if (format != MatchFormat.BO1) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 sets.forEachIndexed { i, s ->
-                    SetScoreChip(i + 1, if (s.first > s.second) homeName else awayName, "${s.first}–${s.second}", SetScoreChipState.CLOSED)
+                    SetScoreChip(
+                        i + 1,
+                        if (s.first > s.second) homeName else awayName,
+                        "${s.first}–${s.second}",
+                        SetScoreChipState.CLOSED,
+                        winnerColors = if (s.first > s.second) homeFamily else awayFamily
+                    )
                 }
                 SetScoreChip(currentSetIndex + 1, null, "$homePoints–$awayPoints", SetScoreChipState.CURRENT)
             }

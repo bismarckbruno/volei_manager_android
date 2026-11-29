@@ -710,8 +710,8 @@
     <string name="tournament_avg_elo">Elo médio %1$s</string>
     <string name="tournament_back_to_setup">Voltar para a montagem do campeonato</string>
     <string name="tournament_bo1">1 set</string>
-    <string name="tournament_bo3">Melhor de 3</string>
-    <string name="tournament_bo5">Melhor de 5</string>
+    <string name="tournament_bo3">MD3</string>
+    <string name="tournament_bo5">MD5</string>
     <string name="tournament_bo1_long">Set único</string>
     <string name="tournament_bo3_long">Melhor de 3 sets</string>
     <string name="tournament_bo5_long">Melhor de 5 sets</string>
@@ -784,7 +784,7 @@
     <string name="tournament_reserves">Reservas (%1$d)</string>
     <string name="tournament_round_n">Rodada %1$d</string>
     <string name="tournament_rules_question">Como são as partidas?</string>
-    <string name="tournament_rules_hint">Vale para todos os jogos do campeonato.</string>
+    <string name="tournament_rules_hint">Vale para todos os jogos do campeonato. MD3 e MD5 = melhor de 3 e melhor de 5 sets.</string>
     <string name="tournament_seed">Cabeça de chave</string>
     <string name="tournament_seed_desc">Separa os times fortes na chave (0 = sem).</string>
     <string name="tournament_select_all">Selecionar todos</string>
@@ -841,7 +841,7 @@
     <string name="tournament_copy_no_groups">Não há outros grupos neste aparelho.</string>
     <string name="tournament_copy_n_players">Copiar %1$d</string>
     <string name="match_format_title">Formato da partida</string>
-    <string name="match_format_hint">Set único é o padrão. Em melhor de 3 ou de 5, o botão de vitória fecha o set e a partida termina quando um time vence 2 ou 3 sets.</string>
+    <string name="match_format_hint">MD3 e MD5 = melhor de 3 e melhor de 5 sets. Set único é o padrão; em MD3 ou MD5, o botão de vitória fecha o set e a partida termina quando um time vence 2 ou 3 sets.</string>
     <string name="match_format_needs_score">Melhor de 3 ou de 5 precisa do placar ligado; sem ele cada partida é de set único.</string>
     <string name="onboarding_match_format_question">Como vão ser as partidas?</string>
     <string name="close_set_for_team">Fechar o set %1$d para o %2$s?</string>
@@ -876,4 +876,6 @@
     <string name="tournament_captain_unmark">Desmarcar cabeça de time</string>
     <string name="header_action_center_scoreboard">Centralizar o placar</string>
     <string name="header_action_group_summary">Mostrar resumo do grupo</string>
+    <string name="tournament_copy_already_here">Já está neste grupo</string>
+    <string name="tournament_copy_all_already_here">Todos os jogadores deste grupo já estão aqui.</string>
 </resources>
