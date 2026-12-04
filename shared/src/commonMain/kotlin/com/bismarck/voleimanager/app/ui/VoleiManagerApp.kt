@@ -29,6 +29,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import com.bismarck.voleimanager.app.ui.components.ChoosePlanGroupsDialog
+import com.bismarck.voleimanager.app.ui.components.GroupLimitPaywallDialog
+import com.bismarck.voleimanager.app.ui.components.PlanGraceBanner
+import com.bismarck.voleimanager.app.ui.components.PremiumMomentDialog
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -360,6 +364,13 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
     var showExportDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
     var showAddGroupChoice by remember { mutableStateOf(false) }
+    // Limites do plano grátis (ver FreePlanLimits / VoleiViewModel.evaluatePlanLocks).
+    val groupLimitPaywall by viewModel.groupLimitPaywall.collectAsState()
+    val planGraceDaysLeft by viewModel.planGraceDaysLeft.collectAsState()
+    val planGroupsAtRisk by viewModel.planGroupsAtRisk.collectAsState()
+    var planChoices by remember { mutableStateOf<List<VoleiViewModel.PlanGroupChoice>?>(null) }
+    val freeTrialDays by viewModel.freeTrialDays.collectAsState()
+    val premiumMoment by viewModel.premiumMoment.collectAsState()
     var showPrivacyPolicyDialog by remember { mutableStateOf(false) }
     var showTermsOfUseDialog by remember { mutableStateOf(false) }
     var exportFileName by remember { mutableStateOf("volei_data") }
@@ -647,6 +658,36 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
                 }
             }
         )
+    }
+
+    groupLimitPaywall?.let { kind ->
+        // O nome digitado não virou grupo: volta o seletor para o grupo atual.
+        LaunchedEffect(kind) { selectedGroup = groupConfig.groupName }
+        GroupLimitPaywallDialog(
+            kind = kind,
+            trialDays = freeTrialDays,
+            onSeePremium = { viewModel.dismissGroupLimitPaywall(); requestScreenSwitch(Screen.CLOUD_SYNC) },
+            onDismiss = { viewModel.dismissGroupLimitPaywall() }
+        )
+    }
+    premiumMoment?.let { moment ->
+        PremiumMomentDialog(
+            moment = moment,
+            trialDays = freeTrialDays,
+            onSeePremium = { viewModel.dismissPremiumMoment(); requestScreenSwitch(Screen.CLOUD_SYNC) },
+            onDismiss = { viewModel.dismissPremiumMoment() }
+        )
+    }
+    planChoices?.let { choices ->
+        if (choices.isEmpty()) {
+            planChoices = null
+        } else {
+            ChoosePlanGroupsDialog(
+                choices = choices,
+                onConfirm = { viewModel.setPlanKeepActive(it); planChoices = null },
+                onDismiss = { planChoices = null }
+            )
+        }
     }
 
     if (showAddGroupChoice) {
@@ -2511,8 +2552,23 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
                         label = "ScreenAnim"
                     ) { screen ->
                         when (screen) {
-                            Screen.GAME -> GameScreenContent(
+                            Screen.GAME -> Column(Modifier.fillMaxSize()) {
+                                val graceDays = planGraceDaysLeft
+                                if (graceDays != null && graceDays > 0 && planGroupsAtRisk > 0 && !isSpectatorOfCurrentGroup) {
+                                    PlanGraceBanner(
+                                        daysLeft = graceDays,
+                                        groupsAtRisk = planGroupsAtRisk,
+                                        onSubscribe = { requestScreenSwitch(Screen.CLOUD_SYNC) },
+                                        onChooseGroups = { scope.launch { planChoices = viewModel.planGroupChoices() } }
+                                    )
+                                }
+                                Box(Modifier.weight(1f)) {
+                                GameScreenContent(
                                 viewModel = viewModel,
+                                onPlanSubscribe = { requestScreenSwitch(Screen.CLOUD_SYNC) },
+                                onPlanChooseGroups = { scope.launch { planChoices = viewModel.planGroupChoices() } },
+                                onPlanExport = { showExportCsvAdvanced = false; showExportDialog = true },
+                                onPlanOpenHistory = { requestScreenSwitch(Screen.HISTORY) },
                                 selectedGroup = selectedGroup ?: groupConfig.groupName,
                                 onSelectedGroupChange = { selectedGroup = it },
                                 isDarkTheme = isDarkTheme,
@@ -2538,6 +2594,8 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
                                     }
                                 }
                             )
+                                }
+                            }
 
                             Screen.HISTORY -> HistoryScreen(
                                 matchSortMode = historyMatchSortMode,
@@ -2551,6 +2609,7 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
                                 onTabChanged = { historySelectedTab = it },
                                 playerSortMode = historyPlayerSortMode,
                                 onPlayerSortModeChanged = { historyPlayerSortMode = it },
+                                onSeePremium = { requestScreenSwitch(Screen.CLOUD_SYNC) },
                                 onContentReady = {
                                     if (pendingDrawerCloseScreen == Screen.HISTORY && drawerState.isOpen) {
                                         scope.launch {

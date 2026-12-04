@@ -99,6 +99,7 @@ import com.bismarck.voleimanager.app.ui.viewmodel.VoleiViewModel
 import com.bismarck.voleimanager.app.util.AppDateTime
 import com.bismarck.voleimanager.app.util.EloCalculator
 import com.bismarck.voleimanager.app.util.TournamentEngine
+import com.bismarck.voleimanager.app.util.resolveTournamentTeamColors
 import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.imePadding
@@ -111,6 +112,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -181,6 +183,12 @@ fun TournamentHome(
     val isRemote = config.remoteRole != null
     val tm = viewModel.tournament
     val canEditTeams = !isRemote && !isSpectator
+    val hasPremium by viewModel.hasPremiumAccess.collectAsState()
+    val platformActions = LocalPlatformActions.current
+    val onSeePremium = {
+        viewModel.logPaywallShown("team_color")
+        viewModel.navigateTo(com.bismarck.voleimanager.app.ui.viewmodel.Screen.CLOUD_SYNC)
+    }
 
     // Times e jogadores com o campeonato em andamento: substituições e quem chegou atrasado.
     var editingTeamId by remember { mutableStateOf<Int?>(null) }
@@ -209,18 +217,25 @@ fun TournamentHome(
                 showElo = showElo,
                 tournamentStarted = true,
                 onDismiss = { editingTeamId = null },
-                onSave = { name, seed -> tm.updateTeam(team.id, name, seed); editingTeamId = null },
+                onSave = { name, seed, color ->
+                    tm.updateTeam(team.id, name, seed)
+                    if (color != team.accent) tm.updateTeamColor(team.id, color)
+                    editingTeamId = null
+                },
                 onRemovePlayer = { tm.movePlayer(it.id, null) },
                 onAddPlayer = { tm.movePlayer(it.id, team.id) },
                 onMovePlayer = { player, target, swapWith -> tm.movePlayer(player.id, target, swapWith) },
                 onDeleteTeam = {},
-                onNewPlayer = onAddPlayerRequest
+                onNewPlayer = onAddPlayerRequest,
+                colorUnlocked = hasPremium,
+                isDarkTheme = isDarkTheme,
+                onLockedColorClick = onSeePremium
             )
         }
     }
 
     when {
-        !view.settings.started && !isRemote -> TournamentSetupWizard(viewModel, showElo, onAddPlayerRequest)
+        !view.settings.started && !isRemote -> TournamentSetupWizard(viewModel, showElo, onAddPlayerRequest, isDarkTheme)
         !view.settings.started -> WaitingForOrganizer()
         else -> {
             val live = view.liveMatch
@@ -247,7 +262,13 @@ fun TournamentHome(
                     isOrganizer = !isRemote,
                     showElo = showElo,
                     onBackToLiveMatch = if (live != null) ({ showDashboard = false }) else null,
-                    onShowTeams = { showTeams = true }
+                    onShowTeams = { showTeams = true },
+                    onShareChampion = {
+                        // Liberada para todos (divulga o app nos grupos); o Premium tira o rodapé.
+                        captureChampionImage(platformActions, view, config.groupName, isDarkTheme, showFooter = !hasPremium) { png ->
+                            viewModel.shareImage(png, "campeao")
+                        }
+                    }
                 )
             }
         }
@@ -316,7 +337,8 @@ fun TournamentDashboard(
     isOrganizer: Boolean,
     showElo: Boolean,
     onBackToLiveMatch: (() -> Unit)?,
-    onShowTeams: () -> Unit = {}
+    onShowTeams: () -> Unit = {},
+    onShareChampion: (() -> Unit)? = null
 ) {
     val tabs = buildList {
         add(DashboardTab.GAMES)
@@ -369,7 +391,7 @@ fun TournamentDashboard(
             }
         }
         when (current) {
-            DashboardTab.GAMES -> GamesTab(view, tm, readOnly, isOrganizer, showElo, onMatchClick, onBackToLiveMatch, onStart = { confirmStart = it }, onShowTeams = onShowTeams)
+            DashboardTab.GAMES -> GamesTab(view, tm, readOnly, isOrganizer, showElo, onMatchClick, onBackToLiveMatch, onStart = { confirmStart = it }, onShowTeams = onShowTeams, onShareChampion = onShareChampion)
             DashboardTab.BRACKET -> BracketTab(view, onMatchClick)
             DashboardTab.STANDINGS -> StandingsTab(view)
         }
@@ -396,7 +418,8 @@ private fun GamesTab(
     onMatchClick: ((TournamentMatch) -> Unit)?,
     onBackToLiveMatch: (() -> Unit)?,
     onStart: (TournamentMatch) -> Unit,
-    onShowTeams: () -> Unit
+    onShowTeams: () -> Unit,
+    onShareChampion: (() -> Unit)? = null
 ) {
     val numbers = view.matchNumbers
     val ordered = view.matches.sortedWith(TournamentEngine.matchOrder).filter { it.status != TournamentMatchStatus.BYE.name }
@@ -427,7 +450,7 @@ private fun GamesTab(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         if (view.isComplete) {
-            item { ChampionCard(view) }
+            item { ChampionCard(view, onShareChampion) }
         }
         if (readOnly) {
             item { SpectatorBanner() }
@@ -737,7 +760,7 @@ private fun StandingsLine(header: Boolean, pos: String, team: String, j: String,
 }
 
 @Composable
-private fun ChampionCard(view: TournamentView) {
+private fun ChampionCard(view: TournamentView, onShare: (() -> Unit)?) {
     val podium = view.podium
     val champion = view.team(podium.firstOrNull())
     Card(
@@ -768,6 +791,14 @@ private fun ChampionCard(view: TournamentView) {
                     Text("${i + 1}º", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     Spacer(Modifier.width(8.dp))
                     Text(tournamentTeamName(view.team(id)), color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+            }
+            onShare?.let {
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = it) {
+                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(Res.string.tournament_share_champion))
                 }
             }
         }
@@ -859,8 +890,11 @@ fun TournamentMatchScreen(
         )
     }
 
-    val homeFamily = teamAccentColorFamily(teamAColor, isDarkTheme)
-    val awayFamily = teamAccentColorFamily(teamBColor, isDarkTheme)
+    // Cor escolhida para cada time (Premium) ou a cor padrão do lado; se as duas ficarem iguais,
+    // o visitante volta para a cor padrão do lado dele para os cards não se confundirem.
+    val (homeAccent, awayAccent) = resolveTournamentTeamColors(home?.accent, away?.accent, teamAColor, teamBColor)
+    val homeFamily = teamAccentColorFamily(homeAccent, isDarkTheme)
+    val awayFamily = teamAccentColorFamily(awayAccent, isDarkTheme)
     val scoreTextColor = if (isDarkTheme) Color.White else Color.Black
 
     // "Primeiro" = card de cima (retrato) / esquerda (paisagem); o VS troca os lados.
@@ -1091,15 +1125,19 @@ fun TournamentTeamEditSheet(
     showElo: Boolean,
     tournamentStarted: Boolean,
     onDismiss: () -> Unit,
-    onSave: (String, Int?) -> Unit,
+    onSave: (String, Int?, com.bismarck.voleimanager.app.ui.viewmodel.TeamAccentColor?) -> Unit,
     onRemovePlayer: (Player) -> Unit,
     onAddPlayer: (Player) -> Unit,
     onMovePlayer: (Player, Int, Int?) -> Unit,
     onDeleteTeam: () -> Unit,
-    onNewPlayer: (() -> Unit)? = null
+    onNewPlayer: (() -> Unit)? = null,
+    colorUnlocked: Boolean = false,
+    isDarkTheme: Boolean = false,
+    onLockedColorClick: () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var name by remember(team.id) { mutableStateOf(team.customName.orEmpty()) }
+    var color by remember(team.id) { mutableStateOf(team.accent) }
     var seed by remember(team.id) { mutableIntStateOf(team.seed ?: 0) }
     var moving by remember { mutableStateOf<Player?>(null) }
     var addingFromReserves by remember { mutableStateOf(false) }
@@ -1156,6 +1194,13 @@ fun TournamentTeamEditSheet(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+            com.bismarck.voleimanager.app.ui.components.SingleTeamColorPicker(
+                selected = color,
+                unlocked = colorUnlocked,
+                isDarkTheme = isDarkTheme,
+                onSelect = { color = it },
+                onLockedClick = onLockedColorClick
+            )
             if (!tournamentStarted) {
                 StepperRow(
                     label = stringResource(Res.string.tournament_seed),
@@ -1195,7 +1240,7 @@ fun TournamentTeamEditSheet(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = { onSave(name, seed.takeIf { it > 0 }) }) { Text(stringResource(Res.string.save)) }
+                Button(onClick = { onSave(name, seed.takeIf { it > 0 }, color) }) { Text(stringResource(Res.string.save)) }
             }
         }
     }

@@ -100,6 +100,13 @@ object AppDateTime {
     }
 
     /** `yyyy-MM-dd` → meia-noite UTC (valor inicial do DatePicker do Material 3). */
+    /** Dias de [fromIso] até [toIso] (`yyyy-MM-dd`), negativo se [toIso] for antes; null se inválido. */
+    fun daysBetweenIso(fromIso: String, toIso: String): Int? {
+        val a = utcMillisFromIsoDate(fromIso) ?: return null
+        val b = utcMillisFromIsoDate(toIso) ?: return null
+        return ((b - a) / 86_400_000L).toInt()
+    }
+
     fun utcMillisFromIsoDate(isoDate: String): Long? {
         val (y, m, d) = isoDateRegex.find(isoDate)?.ints() ?: return null
         return runCatching { LocalDate(y, m, d).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds() }.getOrNull()

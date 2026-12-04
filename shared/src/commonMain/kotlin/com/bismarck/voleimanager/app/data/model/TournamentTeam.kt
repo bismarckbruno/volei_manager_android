@@ -45,7 +45,9 @@ data class TournamentTeam(
     /** Pontos de classificação já acumulados (3/2/1/0 no sistema FIVB, ou 3/0 em set único). */
     val tournamentPoints: Int = 0,
     /** Grupo da fase de grupos (0 = Grupo A, 1 = Grupo B...); nulo fora de GROUPS_KNOCKOUT (DB v19). */
-    val poolIndex: Int? = null
+    val poolIndex: Int? = null,
+    /** Cor do time (nome de `TeamAccentColor`), escolhida no Premium; nula = cores padrão A/B (DB v23). */
+    val colorName: String? = null
 ) {
     /** Nome exibido: o personalizado, ou "Time <teamKey>" montado pela UI quando nulo. */
     fun displayName(defaultPrefix: String): String =

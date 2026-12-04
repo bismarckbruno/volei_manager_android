@@ -240,7 +240,17 @@ data class GroupConfig(
      * Ids (CSV) dos "cabeças de time" do campeonato: participantes marcados (toque longo) que o
      * sorteio coloca no máximo um por time, para espalhar quem é muito habilidoso. DB v21.
      */
-    val tournamentCaptainIds: String = ""
+    val tournamentCaptainIds: String = "",
+    /**
+     * Grupo criado com o Premium ativo quando o plano grátis já estava no limite (ver
+     * `FreePlanLimits`). É o que pode ficar somente leitura se a assinatura acabar. DB v22.
+     */
+    val premiumOnly: Boolean = false,
+    /**
+     * Grupo somente leitura porque a assinatura acabou e a carência passou: dá para ver o
+     * histórico e exportar o backup, mas não jogar. Nada é apagado. DB v22.
+     */
+    val lockedByPlan: Boolean = false
 ) {
     val type: GroupType
         get() = GroupType.fromStoredValue(groupType)

@@ -58,8 +58,13 @@ data class TournamentTeamView(
     val customName: String?,
     val seed: Int?,
     val poolIndex: Int?,
-    val members: List<Player>
+    val members: List<Player>,
+    /** Cor escolhida para o time (Premium); nula = usa a cor padrão do lado (Time A/B). */
+    val colorName: String? = null
 ) {
+    val accent: TeamAccentColor?
+        get() = colorName?.let(::parseTeamAccentColorOrNull)
+
     val averageElo: Double
         get() = if (members.isEmpty()) 0.0 else members.map { it.elo }.average()
 }
@@ -155,7 +160,8 @@ class TournamentManager(
                     customName = t.customName,
                     seed = t.seed,
                     poolIndex = t.poolIndex,
-                    members = members.filter { it.teamId == t.id && it.isActive }.mapNotNull { byId[it.playerId] }
+                    members = members.filter { it.teamId == t.id && it.isActive }.mapNotNull { byId[it.playerId] },
+                    colorName = t.colorName
                 )
             },
             matches = matches,
@@ -405,6 +411,15 @@ class TournamentManager(
             val cleanName = name.trim().replace(Regex("\\s+"), " ").take(MAX_TOURNAMENT_TEAM_NAME_LENGTH).ifBlank { null }
             val cleanSeed = if (conf.tournamentStarted) team.seed else seed?.takeIf { it > 0 }
             repository.updateTournamentTeam(team.copy(customName = cleanName, seed = cleanSeed))
+        }
+    }
+
+    /** Cor do time (Premium, checado na tela); `null` volta às cores padrão. Vale com o campeonato em andamento. */
+    fun updateTeamColor(teamId: Int, color: TeamAccentColor?) = scope.launch(ioDispatcher) {
+        if (!isOrganizer) return@launch
+        writeMutex.withLock {
+            val team = repository.getTournamentTeamsByGroupSync(config.value.groupName).firstOrNull { it.id == teamId } ?: return@withLock
+            repository.updateTournamentTeam(team.copy(colorName = color?.name))
         }
     }
 
@@ -919,7 +934,7 @@ class TournamentManager(
             groupName = groupName,
             settings = settings,
             teams = teams.map { t ->
-                RemoteTournamentTeam(teamKey = t.key, name = t.customName, seed = t.seed, poolIndex = t.poolIndex, members = t.members.map { it.toRemoteSnapshot() })
+                RemoteTournamentTeam(teamKey = t.key, name = t.customName, seed = t.seed, poolIndex = t.poolIndex, members = t.members.map { it.toRemoteSnapshot() }, color = t.colorName)
             },
             matches = matches.map { m ->
                 RemoteTournamentMatch(
@@ -989,7 +1004,8 @@ class TournamentManager(
                         customName = t.name,
                         seed = t.seed,
                         poolIndex = t.poolIndex,
-                        members = t.members.map { it.toSyntheticPlayer(groupName) }
+                        members = t.members.map { it.toSyntheticPlayer(groupName) },
+                        colorName = t.color
                     )
                 },
                 matches = matches.map { m ->

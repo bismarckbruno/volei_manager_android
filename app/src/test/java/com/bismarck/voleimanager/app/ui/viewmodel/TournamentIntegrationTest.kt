@@ -302,4 +302,37 @@ class TournamentIntegrationTest {
         waitUntil("saiu do time") { vm.tournament.reserves.value.any { it.id == leaving.id } }
         assertEquals(3, vm.tournament.view.value.team(teamA.id)!!.members.size)
     }
+
+    @Test
+    fun finishedTournament_offersPremiumOnce() = runBlocking {
+        val env = setup(TournamentFormat.KNOCKOUT, MatchFormat.BO1, playerCount = 4, teamSize = 2)
+        val vm = env.vm
+        vm.tournament.drawTeams()
+        waitUntil("2 times") { vm.tournament.view.value.teams.size == 2 }
+        vm.tournament.startTournament()
+        waitUntil("jogo criado") { vm.tournament.view.value.nextMatch != null }
+        playAllRemaining(vm, setsPerMatch = 1)
+        waitUntil("campeão") { vm.tournament.view.value.isComplete }
+        waitUntil("oferta do fim de campeonato") { vm.premiumMoment.value == PremiumMoment.TOURNAMENT_FINISHED }
+    }
+
+    @Test
+    fun teamColor_isSavedKeptAfterStartAndClearable() = runBlocking {
+        val env = setup(TournamentFormat.KNOCKOUT, MatchFormat.BO1, playerCount = 4, teamSize = 2)
+        val vm = env.vm
+        vm.tournament.drawTeams()
+        waitUntil("2 times") { vm.tournament.view.value.teams.size == 2 }
+        val team = vm.tournament.view.value.teams.first()
+        vm.tournament.updateTeamColor(team.id, TeamAccentColor.RED)
+        waitUntil("cor salva") { vm.tournament.view.value.team(team.id)?.accent == TeamAccentColor.RED }
+
+        // Renomear não apaga a cor; com o campeonato em andamento ainda dá para trocar.
+        vm.tournament.updateTeam(team.id, "Tubarões", null)
+        waitUntil("nome salvo") { vm.tournament.view.value.team(team.id)?.customName == "Tubarões" }
+        assertEquals(TeamAccentColor.RED, vm.tournament.view.value.team(team.id)?.accent)
+        vm.tournament.startTournament()
+        waitUntil("começou") { vm.currentGroupConfig.value.tournamentStarted }
+        vm.tournament.updateTeamColor(team.id, null)
+        waitUntil("cor padrão") { vm.tournament.view.value.team(team.id)?.colorName == null }
+    }
 }

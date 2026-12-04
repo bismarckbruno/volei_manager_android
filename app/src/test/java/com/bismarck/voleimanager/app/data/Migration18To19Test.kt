@@ -57,11 +57,11 @@ class Migration18To19Test {
         legacyDb.close()
 
         val room = Room.databaseBuilder(context, AppDatabase::class.java, TEST_DB_18_19)
-            .addMigrations(*(path + AppDatabase.MIGRATION_18_19 + AppDatabase.MIGRATION_19_20 + AppDatabase.MIGRATION_20_21).toTypedArray())
+            .addMigrations(*(path + AppDatabase.MIGRATION_18_19 + AppDatabase.MIGRATION_19_20 + AppDatabase.MIGRATION_20_21 + AppDatabase.MIGRATION_21_22 + AppDatabase.MIGRATION_22_23).toTypedArray())
             .build()
 
         try {
-            assertEquals(21, room.openHelper.writableDatabase.version)
+            assertEquals(23, room.openHelper.writableDatabase.version)
             val config = runBlocking { room.voleiDao().getGroupConfig("Grupo") }!!
             assertEquals("SINGLE_DAY", config.tournamentCalendar)
             assertTrue(config.thirdPlaceMatch)

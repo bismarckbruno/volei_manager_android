@@ -87,6 +87,8 @@ import androidx.compose.ui.window.Dialog
 import com.bismarck.voleimanager.app.data.model.MatchHistory
 import com.bismarck.voleimanager.app.data.model.Player
 import com.bismarck.voleimanager.app.data.model.PlayerEloLog
+import com.bismarck.voleimanager.app.ui.components.PlayerEloEvolutionSheet
+import com.bismarck.voleimanager.app.util.EloEvolution
 import com.bismarck.voleimanager.app.data.model.GroupType
 import com.bismarck.voleimanager.app.ui.components.PlayerPositionBadges
 import com.bismarck.voleimanager.app.ui.components.RoundedSearchTextField
@@ -566,6 +568,7 @@ fun HistoryScreen(
     matchSortMode: MatchSortMode = MatchSortMode.NEWEST,
     onMatchSortModeChanged: (MatchSortMode) -> Unit = {},
     onPlayerSortModeChanged: (PlayerSortMode) -> Unit = {},
+    onSeePremium: () -> Unit = {},
     onContentReady: () -> Unit = {}
 ) {
     val groupConfig by viewModel.currentGroupConfig.collectAsState()
@@ -591,6 +594,29 @@ fun HistoryScreen(
     // uma lista vazia — sem isso, todo jogador remoto era tratado como "removido" (isDeleted=true),
     // o que pintava o ícone de pessoa de vermelho para TODOS no modo alfabético do Espectador.
     val groupPlayers = if (isRemoteGroup) remoteAllPlayersState else localGroupPlayers
+
+    // Evolução do Elo por jogador (Premium): liberada para quem assina e para quem acompanha um
+    // grupo sincronizado (o organizador já é Premium). Tocar num jogador abre o gráfico.
+    val hasPremium by viewModel.hasPremiumAccess.collectAsState()
+    val trialDays by viewModel.freeTrialDays.collectAsState()
+    val eloEvolutionUnlocked = hasPremium || isRemoteGroup
+    var eloEvolutionPlayer by remember { mutableStateOf<HistoryPlayerInfo?>(null) }
+    eloEvolutionPlayer?.let { info ->
+        val evolution = remember(info, eloLogs) {
+            EloEvolution.forPlayer(eloLogs, info.player.id.takeIf { !info.isDeleted }, info.name)
+        }
+        LaunchedEffect(info) { if (!eloEvolutionUnlocked) viewModel.logPaywallShown("elo_evolution") }
+        PlayerEloEvolutionSheet(
+            playerName = info.name,
+            evolution = evolution,
+            unlocked = eloEvolutionUnlocked,
+            trialDays = trialDays,
+            onSeePremium = { eloEvolutionPlayer = null; onSeePremium() },
+            onDismiss = { eloEvolutionPlayer = null }
+        )
+    }
+    val openEloEvolution: ((HistoryPlayerInfo) -> Unit)? =
+        if (showElo && allowEloSort) ({ info -> eloEvolutionPlayer = info }) else null
     val historyDate by viewModel.historyDateFilter.collectAsState()
     val availableDates = remember(groupHistory) {
         AppDateTime.sortHistoryDatesNewestFirst(groupHistory.map { it.date.split(" ")[0] }.distinct())
@@ -1116,7 +1142,8 @@ fun HistoryScreen(
                                         isDeleted = info.isDeleted,
                                         playerSortMode = playerSortMode,
                                         highlightFilterBorder = isActiveFilteredPlayer(info.name),
-                                        usesPositions = usesPositions
+                                        usesPositions = usesPositions,
+                                        onClick = openEloEvolution?.let { open -> { open(info) } }
                                     )
                                 }
                             }
@@ -1657,7 +1684,8 @@ fun HistoryScreen(
                                         isDeleted = info.isDeleted,
                                         playerSortMode = playerSortMode,
                                         highlightFilterBorder = isActiveFilteredPlayer(info.name),
-                                        usesPositions = usesPositions
+                                        usesPositions = usesPositions,
+                                        onClick = openEloEvolution?.let { open -> { open(info) } }
                                     )
                                 }
                             }
@@ -1906,7 +1934,8 @@ fun HistoryPlayerCard(
     isDeleted: Boolean = false,
     playerSortMode: PlayerSortMode = PlayerSortMode.ALPHABETICAL,
     highlightFilterBorder: Boolean = false,
-    usesPositions: Boolean = false
+    usesPositions: Boolean = false,
+    onClick: (() -> Unit)? = null
 ) {
     val showDeletedIndicator = isDeleted && playerSortMode == PlayerSortMode.ALPHABETICAL
     val deletedPlayerTooltip = stringResource(Res.string.player_was_deleted)
@@ -1971,12 +2000,13 @@ fun HistoryPlayerCard(
                 .fillMaxWidth()
                 .clip(CardDefaults.shape)
                 .combinedClickable(
-                    enabled = showDeletedIndicator,
-                    onClick = {},
-                    onLongClick = {
+                    enabled = showDeletedIndicator || onClick != null,
+                    onClickLabel = if (onClick != null) stringResource(Res.string.elo_evolution_open) else null,
+                    onClick = { onClick?.invoke() },
+                    onLongClick = if (showDeletedIndicator) ({
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         scope.launch { tooltipState.show() }
-                    }
+                    }) else null
                 )
         ) {
             Surface(

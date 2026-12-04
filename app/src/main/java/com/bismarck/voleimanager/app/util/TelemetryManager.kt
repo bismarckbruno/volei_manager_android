@@ -134,6 +134,16 @@ object TelemetryManager {
         logEvent(context, "premium_purchased", mapOf("plan_tier" to planTier, "is_annual" to isAnnual))
     }
 
+    /** Funil do Premium: oferta exibida ([source]: group_limit, live_moment, tournament_moment, premium_screen). */
+    fun logPaywallShown(context: Context, source: String) {
+        logEvent(context, "paywall_shown", mapOf("source" to source))
+    }
+
+    /** Funil do Premium: tocou para assinar. */
+    fun logPurchaseStarted(context: Context, planTier: String, isAnnual: Boolean, withTrial: Boolean) {
+        logEvent(context, "purchase_started", mapOf("plan_tier" to planTier, "is_annual" to isAnnual, "with_trial" to withTrial))
+    }
+
     /** Encaminha exceções não fatais relevantes (ex.: falha de import/export) ao Crashlytics. */
     fun recordException(throwable: Throwable) {
         if (!consentGranted) return

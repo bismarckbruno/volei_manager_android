@@ -76,6 +76,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
+import com.bismarck.voleimanager.app.ui.theme.teamAccentColorFamily
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -296,8 +298,10 @@ internal fun WizardDivider() {
 // ----------------------------------------------------------------------------------------------
 
 @Composable
-fun TournamentSetupWizard(viewModel: VoleiViewModel, showElo: Boolean, onAddPlayerRequest: () -> Unit = {}) {
+fun TournamentSetupWizard(viewModel: VoleiViewModel, showElo: Boolean, onAddPlayerRequest: () -> Unit = {}, isDarkTheme: Boolean = false) {
     val config by viewModel.currentGroupConfig.collectAsState()
+    val hasPremiumForColors by viewModel.hasPremiumAccess.collectAsState()
+    val isDarkThemeForColors = isDarkTheme
     val view by viewModel.tournament.view.collectAsState()
     val players by viewModel.currentGroupPlayers.collectAsState()
     val reserves by viewModel.tournament.reserves.collectAsState()
@@ -336,11 +340,21 @@ fun TournamentSetupWizard(viewModel: VoleiViewModel, showElo: Boolean, onAddPlay
             showElo = showElo,
             tournamentStarted = config.tournamentStarted,
             onDismiss = { editingTeam = null },
-            onSave = { name, seed -> tm.updateTeam(current.id, name, seed); editingTeam = null },
+            onSave = { name, seed, color ->
+                tm.updateTeam(current.id, name, seed)
+                if (color != current.accent) tm.updateTeamColor(current.id, color)
+                editingTeam = null
+            },
             onRemovePlayer = { tm.movePlayer(it.id, null) },
             onAddPlayer = { tm.movePlayer(it.id, current.id) },
             onMovePlayer = { player, target, swapWith -> tm.movePlayer(player.id, target, swapWith) },
-            onDeleteTeam = { tm.deleteTeam(current.id); editingTeam = null }
+            onDeleteTeam = { tm.deleteTeam(current.id); editingTeam = null },
+            colorUnlocked = hasPremiumForColors,
+            isDarkTheme = isDarkThemeForColors,
+            onLockedColorClick = {
+                viewModel.logPaywallShown("team_color")
+                viewModel.navigateTo(com.bismarck.voleimanager.app.ui.viewmodel.Screen.CLOUD_SYNC)
+            }
         )
     }
 
@@ -746,6 +760,11 @@ internal fun TournamentTeamCard(team: TournamentTeamView, showElo: Boolean, onCl
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 team.seed?.let { SeedChip(it) ; Spacer(Modifier.width(8.dp)) }
+                team.accent?.let { accent ->
+                    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+                    Box(Modifier.size(12.dp).clip(CircleShape).background(teamAccentColorFamily(accent, dark).color))
+                    Spacer(Modifier.width(8.dp))
+                }
                 Text(
                     tournamentTeamName(team),
                     style = MaterialTheme.typography.titleMedium,

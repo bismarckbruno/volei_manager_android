@@ -121,8 +121,11 @@ object BillingManager : com.bismarck.voleimanager.app.platform.BillingService {
             productDetailsCache = detailsList.associateBy { it.productId }
             _offers.value = detailsList.flatMap { details ->
                 details.subscriptionOfferDetails.orEmpty().mapNotNull { offer ->
-                    val pricingPhase = offer.pricingPhases.pricingPhaseList.firstOrNull()
-                        ?: return@mapNotNull null
+                    // Uma oferta com teste grátis tem duas fases: a grátis (preço 0) e a
+                    // recorrente. O preço mostrado é sempre o da fase recorrente (a última).
+                    val phases = offer.pricingPhases.pricingPhaseList
+                    val pricingPhase = phases.lastOrNull() ?: return@mapNotNull null
+                    val trialPhase = phases.dropLast(1).firstOrNull { it.priceAmountMicros == 0L }
                     SubscriptionOffer(
                         productId = details.productId,
                         basePlanId = offer.basePlanId,
@@ -130,7 +133,9 @@ object BillingManager : com.bismarck.voleimanager.app.platform.BillingService {
                         formattedPrice = pricingPhase.formattedPrice,
                         billingPeriodIso = pricingPhase.billingPeriod,
                         priceAmountMicros = pricingPhase.priceAmountMicros,
-                        priceCurrencyCode = pricingPhase.priceCurrencyCode
+                        priceCurrencyCode = pricingPhase.priceCurrencyCode,
+                        offerId = offer.offerId,
+                        freeTrialDays = trialPhase?.let { isoPeriodDays(it.billingPeriod) * it.billingCycleCount.coerceAtLeast(1) } ?: 0
                     )
                 }
             }

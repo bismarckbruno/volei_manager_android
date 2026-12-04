@@ -61,8 +61,20 @@ data class SubscriptionOffer(
      *  anual / 12) e mostrar a economia real na moeda do próprio usuário, sem o app precisar saber
      *  taxas de câmbio. [formattedPrice] continua sendo o texto oficial mostrado como preço. */
     val priceAmountMicros: Long,
-    val priceCurrencyCode: String
+    val priceCurrencyCode: String,
+    /** Id da oferta na Play Console (null = oferta padrão do plano base). */
+    val offerId: String? = null,
+    /** Dias de teste grátis desta oferta (0 = sem teste). A Play só devolve a oferta de teste
+     *  para quem ainda pode usá-la, então o app não precisa checar elegibilidade. */
+    val freeTrialDays: Int = 0
 )
+
+/** Dias de um período ISO-8601 da Play ("P7D", "P1W", "P1M", "P1Y"); 0 se não reconhecer. */
+fun isoPeriodDays(period: String): Int {
+    val m = Regex("^P(?:(\\d+)Y)?(?:(\\d+)M)?(?:(\\d+)W)?(?:(\\d+)D)?$").find(period) ?: return 0
+    val (y, mo, w, d) = m.destructured
+    return (y.toIntOrNull() ?: 0) * 365 + (mo.toIntOrNull() ?: 0) * 30 + (w.toIntOrNull() ?: 0) * 7 + (d.toIntOrNull() ?: 0)
+}
 
 /** Compra vista pelo Play Billing neste aparelho (nova ou já conhecida de uma sessão anterior),
  *  emitida para o [VoleiViewModel][com.bismarck.voleimanager.app.ui.viewmodel.VoleiViewModel]
@@ -395,14 +407,17 @@ data class RemoteTournamentTeam(
     val name: String? = null,
     val seed: Int? = null,
     val poolIndex: Int? = null,
-    val members: List<RemotePlayerSnapshot> = emptyList()
+    val members: List<RemotePlayerSnapshot> = emptyList(),
+    /** Cor escolhida para o time (nome de `TeamAccentColor`), nula = cores padrão. */
+    val color: String? = null
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
         "teamKey" to teamKey,
         "name" to name,
         "seed" to seed,
         "poolIndex" to poolIndex,
-        "members" to members.map { it.toMap() }
+        "members" to members.map { it.toMap() },
+        "color" to color
     )
 
     companion object {
@@ -411,7 +426,8 @@ data class RemoteTournamentTeam(
             name = map.str("name"),
             seed = map.int("seed"),
             poolIndex = map.int("poolIndex"),
-            members = map.list("members").map(RemotePlayerSnapshot::fromMap)
+            members = map.list("members").map(RemotePlayerSnapshot::fromMap),
+            color = map.str("color")
         )
     }
 }

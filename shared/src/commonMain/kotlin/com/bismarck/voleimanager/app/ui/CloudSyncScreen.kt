@@ -364,6 +364,14 @@ private fun OrganizerAssistantCloudScreen(viewModel: VoleiViewModel, persona: Pr
                 stringResource(Res.string.cloud_sync_screen_intro),
                 style = MaterialTheme.typography.bodyMedium
             )
+            // Transparência exigida pela Play: limites do grátis e o que acontece se a assinatura acabar.
+            com.bismarck.voleimanager.app.ui.components.PlanTermsNote()
+        }
+        val trialDays by viewModel.freeTrialDays.collectAsState()
+        val premiumNow by viewModel.hasPremiumAccess.collectAsState()
+        LaunchedEffect(Unit) { if (!premiumNow) viewModel.logPaywallShown("premium_screen") }
+        if (trialDays > 0 && !premiumNow) {
+            com.bismarck.voleimanager.app.ui.components.FreeTrialHighlight(trialDays)
         }
 
         // Entrar em um grupo (código de Auxiliar/Espectador) e gestão de Conta (login/logout) já

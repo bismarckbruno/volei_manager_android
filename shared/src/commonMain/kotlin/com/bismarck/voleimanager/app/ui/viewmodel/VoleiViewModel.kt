@@ -30,6 +30,8 @@ import com.bismarck.voleimanager.app.util.AppAuthUser
 import com.bismarck.voleimanager.app.util.BillingProductIds
 import com.bismarck.voleimanager.app.util.EloCalculator
 import com.bismarck.voleimanager.app.util.TournamentEngine
+import com.bismarck.voleimanager.app.util.FreePlanLimits
+import com.bismarck.voleimanager.app.util.GroupLimitKind
 import com.bismarck.voleimanager.app.util.GeneratedJoinCode
 import com.bismarck.voleimanager.app.util.GroupVisibility
 import com.bismarck.voleimanager.app.util.JoinRole
@@ -57,6 +59,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.bismarck.voleimanager.app.data.model.BalancingMode
 
 const val DEFAULT_GROUP_NAME = "Geral"
@@ -155,6 +158,14 @@ enum class PostProfileOnboardingStage { NONE, AUTH_REQUIRED, SPECTATOR_AUTH_SUGG
  * [VoleiViewModel.debugPremiumPlanTier].
  */
 enum class CloudPlanTier(val maxSyncedGroups: Int) { NONE(0), SINGLE(1), MULTI(5) }
+
+/** Momentos em que o app sugere o Premium (ver `VoleiViewModel.premiumMoment`). */
+enum class PremiumMoment(val source: String) { LIVE_AFTER_MATCHES("live_moment"), TOURNAMENT_FINISHED("tournament_moment") }
+
+private const val PREF_OFFER_LIVE_LAST = "offer_live_last"
+private const val PREF_OFFER_TOURNAMENT_DONE = "offer_tournament_done"
+private const val PREF_PLAN_LAPSE_DATE = "plan_lapse_date"
+private const val PREF_PLAN_KEEP_ACTIVE = "plan_keep_active"
 
 data class PendingMergeImportData(
     val players: List<Player>,
@@ -1032,7 +1043,9 @@ class VoleiViewModel(
         }
         val basePlanId = if (annual) BillingProductIds.BASE_PLAN_ANNUAL else BillingProductIds.BASE_PLAN_MONTHLY
         val offers = subscriptionOffers.value.filter { it.productId == productId }
-        return offers.firstOrNull { it.basePlanId == basePlanId } ?: offers.firstOrNull()
+        // Prefere a oferta com teste grátis (a Play só a devolve para quem ainda pode usá-la).
+        val sameBase = offers.filter { it.basePlanId == basePlanId }.ifEmpty { offers }
+        return sameBase.maxByOrNull { it.freeTrialDays }
     }
 
     /**
@@ -1063,6 +1076,7 @@ class VoleiViewModel(
             return
         }
         val launched = purchaseLauncher.launch(host, offer)
+        if (launched) telemetry.logPurchaseStarted(tier.name, annual, offer.freeTrialDays > 0)
         if (launched) {
             rememberSelectedBasePlan(offer.productId, annual)
         } else {
@@ -3468,7 +3482,16 @@ class VoleiViewModel(
             return@launch
         }
         val type = GroupType.fromStoredValue(groupType)
+        // Plano grátis: 3 grupos rotativos e 1 campeonato em andamento. Sem Premium, mostra o
+        // motivo e o que o Premium dá; com Premium, cria e marca o grupo como "acima do limite".
+        val atLimit = FreePlanLimits.isAtFreeLimit(repository.getAllGroupConfigs(), completedTournamentNames(), type)
+        if (atLimit && !hasPremiumAccess.value) {
+            _groupLimitPaywall.value = FreePlanLimits.kindOf(type)
+            telemetry.logPaywallShown("group_limit")
+            return@launch
+        }
         val cfg = GroupConfig(
+            premiumOnly = atLimit,
             groupName = normalizedName,
             balancingMode = if (type.supportsBalancingMode) {
                 BalancingMode.fromStoredValue(balancingMode).name
@@ -3486,6 +3509,168 @@ class VoleiViewModel(
         // Garantir que o load use o cfg salvo (faz reset e tentativa de restauração)
         loadGroupConfig(normalizedName)
         telemetry.logGroupCreated(cfg.groupType, cfg.balancingMode)
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Limites do plano grátis (ver FreePlanLimits): aviso ao criar o 4º grupo, carência de
+    // 14 dias quando a assinatura acaba e grupos acima do limite em somente leitura.
+    // ---------------------------------------------------------------------------------------
+
+    /** Maior teste grátis disponível para esta conta (0 = nenhum), vindo das ofertas da Play. */
+    val freeTrialDays: StateFlow<Int> = subscriptionOffers
+        .map { list -> list.maxOfOrNull { it.freeTrialDays } ?: 0 }
+        .stateIn(viewModelScope, screenDataSharing, 0)
+
+    /** Funil: registra que uma oferta do Premium apareceu (só com a telemetria consentida). */
+    fun logPaywallShown(source: String) = telemetry.logPaywallShown(source)
+
+    private val _premiumMoment = MutableStateFlow<PremiumMoment?>(null)
+    /** Oferta do Premium mostrada num momento bom (fim de uma noite de jogo, fim de campeonato). */
+    val premiumMoment: StateFlow<PremiumMoment?> = _premiumMoment.asStateFlow()
+    fun dismissPremiumMoment() { _premiumMoment.value = null }
+
+    private fun showPremiumMoment(moment: PremiumMoment) {
+        if (hasPremiumAccess.value || _premiumMoment.value != null) return
+        _premiumMoment.value = moment
+        telemetry.logPaywallShown(moment.source)
+    }
+
+    /**
+     * Depois da 3ª partida do dia num grupo próprio que ainda não está na nuvem, sugere o placar
+     * ao vivo para os jogadores. No máximo uma vez a cada 30 dias.
+     */
+    private suspend fun maybeOfferLiveAfterMatches(conf: GroupConfig) {
+        if (hasPremiumAccess.value || conf.remoteRole != null || conf.isCloudSynced || conf.type.isTournament) return
+        val today = AppDateTime.todayIsoDate()
+        val last = preferences.getString(PREF_OFFER_LIVE_LAST, null)
+        if (last != null && (AppDateTime.daysBetweenIso(last, today) ?: 0) < 30) return
+        val todayDisplay = AppDateTime.isoToDisplayDate(today)
+        val todayCount = repository.getHistoryByGroupSync(conf.groupName).count { it.date.startsWith(todayDisplay) }
+        if (todayCount < 3) return
+        preferences.edit().putString(PREF_OFFER_LIVE_LAST, today).apply()
+        showPremiumMoment(PremiumMoment.LIVE_AFTER_MATCHES)
+    }
+
+    init {
+        // Fim de campeonato (organizador, sem Premium): uma oferta por campeonato.
+        viewModelScope.launch {
+            tournament.view
+                .map { v -> if (!v.isRemote && v.isComplete) _currentGroupConfig.value.groupName else null }
+                .distinctUntilChanged()
+                .collect { name ->
+                    if (name == null || hasPremiumAccess.value || _currentGroupConfig.value.remoteRole != null) return@collect
+                    val shown = preferences.getString(PREF_OFFER_TOURNAMENT_DONE, null)?.split('\n')?.toSet().orEmpty()
+                    if (name in shown) return@collect
+                    preferences.edit().putString(PREF_OFFER_TOURNAMENT_DONE, (shown + name).joinToString("\n")).apply()
+                    showPremiumMoment(PremiumMoment.TOURNAMENT_FINISHED)
+                }
+        }
+    }
+
+    private val _groupLimitPaywall = MutableStateFlow<GroupLimitKind?>(null)
+    /** Limite atingido ao tentar criar um grupo sem Premium (a tela mostra o motivo). */
+    val groupLimitPaywall: StateFlow<GroupLimitKind?> = _groupLimitPaywall.asStateFlow()
+    fun dismissGroupLimitPaywall() { _groupLimitPaywall.value = null }
+
+    private val _planGraceDaysLeft = MutableStateFlow<Int?>(null)
+    /** Dias de carência restantes depois que a assinatura acabou (null = sem carência). */
+    val planGraceDaysLeft: StateFlow<Int?> = _planGraceDaysLeft.asStateFlow()
+
+    private val _planGroupsAtRisk = MutableStateFlow(0)
+    /** Quantos grupos ficam (ou ficaram) somente leitura sem Premium. */
+    val planGroupsAtRisk: StateFlow<Int> = _planGroupsAtRisk.asStateFlow()
+
+    /** Escolha de grupos ativos sem Premium: grupos que contam por tipo de limite + quantos cabem. */
+    data class PlanGroupChoice(val kind: GroupLimitKind, val groups: List<String>, val allowed: Int, val active: Set<String>)
+
+    private suspend fun completedTournamentNames(): Set<String> {
+        val names = mutableSetOf<String>()
+        for (c in repository.getAllGroupConfigs()) {
+            if (!c.type.isTournament || !c.tournamentStarted) continue
+            val matches = repository.getTournamentMatchesByGroupSync(c.groupName)
+            if (TournamentEngine.isComplete(matches, c.tournamentFormatOrDefault.hasKnockout)) names += c.groupName
+        }
+        return names
+    }
+
+    private fun readKeepActive(): Set<String>? =
+        preferences.getString(PREF_PLAN_KEEP_ACTIVE, null)?.split('\n')?.filter { it.isNotBlank() }?.toSet()
+
+    /** Para o diálogo "Escolher grupos ativos": só os tipos em que há grupos acima do limite. */
+    suspend fun planGroupChoices(): List<PlanGroupChoice> {
+        val configs = repository.getAllGroupConfigs()
+        val completed = completedTournamentNames()
+        val keep = readKeepActive()
+        return GroupLimitKind.entries.mapNotNull { kind ->
+            val list = FreePlanLimits.counted(configs, completed, kind)
+            val allowed = FreePlanLimits.allowedActive(configs, completed, kind)
+            if (allowed >= list.size) return@mapNotNull null
+            val names = list.map { it.groupName }
+            val chosen = keep?.filter { it in names }?.toSet()
+            val active = if (chosen != null && chosen.size == allowed) chosen
+                else list.filterNot { it.premiumOnly || it.lockedByPlan }.map { it.groupName }.take(allowed).toSet()
+            PlanGroupChoice(kind, names, allowed, active)
+        }
+    }
+
+    /** Guarda quais grupos ficam ativos sem Premium (vale já, se a carência acabou). */
+    fun setPlanKeepActive(names: Set<String>) {
+        preferences.edit().putString(PREF_PLAN_KEEP_ACTIVE, names.joinToString("\n")).apply()
+        viewModelScope.launch(ioDispatcher) { evaluatePlanLocks() }
+    }
+
+    /**
+     * Aplica as regras do plano: com Premium, desbloqueia tudo e zera a carência; sem Premium e
+     * com grupos acima do limite, começa a carência (uma vez) e, quando ela acaba, bloqueia os
+     * grupos que não ficaram entre os ativos. Nunca apaga dados.
+     */
+    suspend fun evaluatePlanLocks() {
+        val configs = repository.getAllGroupConfigs()
+        if (hasPremiumAccess.value) {
+            preferences.edit().remove(PREF_PLAN_LAPSE_DATE).apply()
+            _planGraceDaysLeft.value = null
+            _planGroupsAtRisk.value = 0
+            configs.filter { it.lockedByPlan }.forEach { saveConfigKeepingCurrent(it.copy(lockedByPlan = false)) }
+            return
+        }
+        val completed = completedTournamentNames()
+        val toLock = FreePlanLimits.groupsToLock(configs, completed, readKeepActive())
+        if (toLock.isEmpty()) {
+            preferences.edit().remove(PREF_PLAN_LAPSE_DATE).apply()
+            _planGraceDaysLeft.value = null
+            _planGroupsAtRisk.value = 0
+            configs.filter { it.lockedByPlan }.forEach { saveConfigKeepingCurrent(it.copy(lockedByPlan = false)) }
+            return
+        }
+        _planGroupsAtRisk.value = toLock.size
+        val today = AppDateTime.todayIsoDate()
+        val lapse = preferences.getString(PREF_PLAN_LAPSE_DATE, null) ?: today.also {
+            preferences.edit().putString(PREF_PLAN_LAPSE_DATE, it).apply()
+        }
+        val left = FreePlanLimits.graceDaysLeft(lapse, today)
+        if (left > 0) {
+            _planGraceDaysLeft.value = left
+            return
+        }
+        _planGraceDaysLeft.value = 0
+        configs.filter { it.remoteRole == null }.forEach { c ->
+            val shouldLock = c.groupName in toLock
+            if (c.lockedByPlan != shouldLock) saveConfigKeepingCurrent(c.copy(lockedByPlan = shouldLock))
+        }
+    }
+
+    private suspend fun saveConfigKeepingCurrent(cfg: GroupConfig) {
+        repository.saveGroupConfig(cfg)
+        if (_currentGroupConfig.value.groupName == cfg.groupName) {
+            _currentGroupConfig.value = _currentGroupConfig.value.copy(lockedByPlan = cfg.lockedByPlan)
+        }
+    }
+
+    init {
+        viewModelScope.launch {
+            combine(hasPremiumAccess, _allGroupConfigs.map { list -> list.map { Triple(it.groupName, it.premiumOnly, it.remoteRole) } }.distinctUntilChanged()) { premium, _ -> premium }
+                .collect { withContext(ioDispatcher) { evaluatePlanLocks() } }
+        }
     }
 
     private fun getUsageCountMap(date: String): Map<Int, Int> {
@@ -4320,6 +4505,7 @@ class VoleiViewModel(
                 teamSize = conf.teamSize,
                 streakBroken = conf.victoryLimit > 0 && _currentStreak.value >= conf.victoryLimit
             )
+            maybeOfferLiveAfterMatches(conf)
             // Os times são zerados por último: quem aguarda o fim da partida observando os times
             // vazios (ex.: `startNextRound`) não pode competir com estas escritas finais.
             resetScoresAndPointIndicator()
@@ -5778,6 +5964,18 @@ class VoleiViewModel(
         } catch (e: Exception) {
             AppLog.e("Export", strings.get(Res.string.error, e.message ?: "null"))
             telemetry.recordException(e)
+        }
+    }
+
+    /** Compartilha uma imagem gerada pela UI (ex.: campeão do campeonato) como `<baseName>.png`. */
+    fun shareImage(pngBytes: ByteArray, baseName: String) {
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                val safe = baseName.replace(Regex("[^a-zA-Z0-9_]"), "_")
+                fileService.shareFile("$safe.png", pngBytes, "image/png", strings.get(Res.string.tournament_share_champion))
+            } catch (e: Exception) {
+                AppLog.e("Share", "Erro ao compartilhar imagem: ${e.message}")
+            }
         }
     }
 

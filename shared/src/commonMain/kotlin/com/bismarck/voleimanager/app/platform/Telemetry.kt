@@ -24,6 +24,12 @@ interface Telemetry {
     fun logMemberJoinedViaCode(role: String)
     fun logPremiumPurchased(planTier: String, isAnnual: Boolean)
 
+    /** Funil: uma oferta/tela do Premium apareceu ([source] = de onde: limite, momento, menu). */
+    fun logPaywallShown(source: String) {}
+
+    /** Funil: tocou para assinar (abre a Play Store). */
+    fun logPurchaseStarted(planTier: String, isAnnual: Boolean, withTrial: Boolean) {}
+
     /** Exceção não fatal relevante (ex.: falha de import/export). */
     fun recordException(throwable: Throwable)
 

@@ -20,7 +20,7 @@ import kotlin.uuid.Uuid
         com.bismarck.voleimanager.app.data.model.TournamentMatch::class,
         com.bismarck.voleimanager.app.data.model.GroupLog::class
     ],
-    version = 21,
+    version = 23,
     exportSchema = false
 )
 @ConstructedBy(AppDatabaseConstructor::class)
@@ -349,14 +349,30 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_21_22 = object : Migration(21, 22) {
+            override fun migrate(connection: SQLiteConnection) {
+                // Limites do plano grátis: grupo criado acima do limite (com Premium) e grupo
+                // bloqueado (somente leitura) depois que a assinatura acabou.
+                connection.execSQL("ALTER TABLE group_configs ADD COLUMN premiumOnly INTEGER NOT NULL DEFAULT 0")
+                connection.execSQL("ALTER TABLE group_configs ADD COLUMN lockedByPlan INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         /** Todas as migrações, em ordem — usadas pelo builder de cada plataforma. */
+        val MIGRATION_22_23 = object : Migration(22, 23) {
+            override fun migrate(connection: SQLiteConnection) {
+                // Cor escolhida para cada time do campeonato (Premium); nula = cores padrão A/B.
+                connection.execSQL("ALTER TABLE tournament_teams ADD COLUMN colorName TEXT")
+            }
+        }
+
         val ALL_MIGRATIONS: Array<Migration>
             get() = arrayOf(
                 MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
                 MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
                 MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
                 MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20,
-                MIGRATION_20_21
+                MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23
             )
     }
 }

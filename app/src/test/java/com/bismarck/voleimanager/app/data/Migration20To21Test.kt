@@ -50,11 +50,11 @@ class Migration20To21Test {
         legacyDb.close()
 
         val room = Room.databaseBuilder(context, AppDatabase::class.java, TEST_DB_20_21)
-            .addMigrations(*(path + AppDatabase.MIGRATION_20_21).toTypedArray())
+            .addMigrations(*(path + AppDatabase.MIGRATION_20_21 + AppDatabase.MIGRATION_21_22 + AppDatabase.MIGRATION_22_23).toTypedArray())
             .build()
 
         try {
-            assertEquals(21, room.openHelper.writableDatabase.version)
+            assertEquals(23, room.openHelper.writableDatabase.version)
             val config = runBlocking { room.voleiDao().getGroupConfig("Grupo") }!!
             assertEquals("", config.tournamentCaptainIds)
             assertTrue(config.captainIdSet.isEmpty())

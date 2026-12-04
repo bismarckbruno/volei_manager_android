@@ -214,7 +214,12 @@ fun GameScreenContent(
     onShowSnackbar: (String, String?, (() -> Unit)?) -> Unit,
     headerDoubleTapTick: Int = 0,
     /** Abre o diálogo de novo jogador (usado no assistente do campeonato). */
-    onAddPlayerRequest: () -> Unit = {}
+    onAddPlayerRequest: () -> Unit = {},
+    /** Grupo somente leitura (plano): assinar, escolher grupos ativos, exportar, ver histórico. */
+    onPlanSubscribe: () -> Unit = {},
+    onPlanChooseGroups: () -> Unit = {},
+    onPlanExport: () -> Unit = {},
+    onPlanOpenHistory: () -> Unit = {}
 ) {
     val focusManager = LocalFocusManager.current
     val undoLabel = stringResource(Res.string.undo)
@@ -487,6 +492,16 @@ fun GameScreenContent(
 
     // Campeonatos: depois do onboarding do grupo, a tela "Jogo" vira o assistente de montagem /
     // painel do campeonato (o cabeçalho continua o mesmo do app).
+    // Grupo acima do plano grátis depois do fim da assinatura: somente leitura (nada é apagado).
+    if (config.lockedByPlan && config.remoteRole == null) {
+        com.bismarck.voleimanager.app.ui.components.LockedGroupCard(
+            onSubscribe = onPlanSubscribe,
+            onChooseGroups = onPlanChooseGroups,
+            onExport = onPlanExport,
+            onOpenHistory = onPlanOpenHistory
+        )
+        return
+    }
     if (config.type.isTournament && isOnboardingComplete) {
         TournamentHome(viewModel, isDarkTheme, showElo, onAddPlayerRequest, headerDoubleTapTick)
         return

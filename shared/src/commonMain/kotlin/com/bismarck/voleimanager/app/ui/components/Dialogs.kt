@@ -237,6 +237,55 @@ fun TeamColorPickerSection(
     }
 }
 
+/**
+ * Cor de um único time de campeonato (Premium): "Padrão" (usa a cor do lado, Time A/B) ou uma
+ * das cores de time. Sem Premium, as opções ficam esmaecidas e tocar chama [onLockedClick].
+ */
+@Composable
+fun SingleTeamColorPicker(
+    selected: TeamAccentColor?,
+    unlocked: Boolean,
+    isDarkTheme: Boolean,
+    onSelect: (TeamAccentColor?) -> Unit,
+    onLockedClick: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(Res.string.tournament_team_color), style = MaterialTheme.typography.titleSmall)
+            if (!unlocked) {
+                Spacer(Modifier.width(6.dp))
+                Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Text(
+            stringResource(if (unlocked) Res.string.tournament_team_color_hint else Res.string.tournament_team_color_locked),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp, bottom = 8.dp)
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TeamAccentColor.entries.forEach { accent ->
+                ColorSwatch(
+                    accent = accent,
+                    isDarkTheme = isDarkTheme,
+                    selected = accent == selected,
+                    enabled = unlocked,
+                    onClick = { if (unlocked) onSelect(accent) else onLockedClick() }
+                )
+            }
+        }
+        FilterChip(
+            selected = selected == null,
+            onClick = { if (unlocked) onSelect(null) else onLockedClick() },
+            label = { Text(stringResource(Res.string.tournament_team_color_default)) }
+        )
+    }
+}
+
 @Composable
 private fun ColorSwatch(
     accent: TeamAccentColor,

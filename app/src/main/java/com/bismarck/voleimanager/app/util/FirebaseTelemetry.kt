@@ -26,5 +26,8 @@ class FirebaseTelemetry(context: Context) : Telemetry {
     override fun logMemberJoinedViaCode(role: String) = TelemetryManager.logMemberJoinedViaCode(context, role)
     override fun logPremiumPurchased(planTier: String, isAnnual: Boolean) =
         TelemetryManager.logPremiumPurchased(context, planTier, isAnnual)
+    override fun logPaywallShown(source: String) = TelemetryManager.logPaywallShown(context, source)
+    override fun logPurchaseStarted(planTier: String, isAnnual: Boolean, withTrial: Boolean) =
+        TelemetryManager.logPurchaseStarted(context, planTier, isAnnual, withTrial)
     override fun recordException(throwable: Throwable) = TelemetryManager.recordException(throwable)
 }
