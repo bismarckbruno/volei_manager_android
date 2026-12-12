@@ -533,6 +533,7 @@
     <string name="group_type_fixed_positions">Fixed positions</string>
     <string name="group_type_fixed_positions_desc">Two teams of 2 to 7 players. Each player registers a preferred and a second position, and teams respect the minimum composition.</string>
     <string name="onboarding_group_type_question">How will the group play?</string>
+    <string name="onboarding_group_type_tournament_locked_hint">Tournaments cannot change type after they are created. You can still adjust the other rules later.</string>
     <string name="onboarding_group_type_hint">You can change it later in "Group rules".</string>
     <string name="group_type_change_confirm_title">Change group type?</string>
     <string name="group_type_change_confirm_message">The match in progress will be cancelled and the number of players per team may be adjusted. Registered positions are kept and become active again if you return to Fixed positions.</string>
@@ -916,10 +917,9 @@
     <string name="elo_evolution_not_enough">This player needs at least 2 recorded matches to show the evolution.</string>
     <string name="elo_evolution_hint">Tap or drag on the chart to see each match.</string>
     <string name="elo_evolution_locked">See how each player's Elo changed match after match with Premium.</string>
-    <string name="elo_evolution_current">Current</string>
+    <string name="elo_evolution_elo">Elo</string>
     <string name="elo_evolution_change">Change</string>
     <string name="elo_evolution_peak">Peak</string>
-    <string name="elo_evolution_average">Average</string>
     <string name="elo_evolution_low">Lowest</string>
     <string name="elo_evolution_period_recent">Recent</string>
     <string name="elo_evolution_period_all">All</string>
@@ -929,6 +929,11 @@
     <string name="elo_evolution_note_all">The dashed line is the average Elo over all matches. Change compares the selected Elo with that average.</string>
     <string name="elo_evolution_chart_description">Elo chart with %1$d matches: now %3$s, average %2$s, peak %4$s, lowest %5$s.</string>
     <string name="elo_evolution_match_n">Match %1$d</string>
+    <string name="elo_evolution_matches_n">%1$d matches</string>
+    <string name="elo_evolution_one_match">1 match</string>
+    <string name="elo_evolution_note_grouped_day">With more than %1$d matches, each point is a game day (Elo at the end of the day) and the light band shows how far it ranged that day. Tap or drag on the chart to see each day.</string>
+    <string name="elo_evolution_note_grouped_week">With more than %1$d matches, each point is a week (Elo at the end of the week) and the light band shows how far it ranged that week. Tap or drag on the chart to see each week.</string>
+    <string name="elo_evolution_note_grouped_month">With more than %1$d matches, each point is a month (Elo at the end of the month) and the light band shows how far it ranged that month. Tap or drag on the chart to see each month.</string>
     <string name="elo_evolution_open">see Elo evolution</string>
     <string name="tournament_team_color">Team color</string>
     <string name="tournament_team_color_hint">Used on this team's card during its matches.</string>
@@ -936,4 +941,11 @@
     <string name="tournament_team_color_default">Default</string>
     <string name="tournament_share_champion">Share champion</string>
     <string name="share_made_with_app">Made with Voleizin</string>
+    <string name="premium_lifetime_title">Lifetime supporter</string>
+    <string name="premium_lifetime_description">One-time payment, no renewal: every Premium feature forever and 1 group synced to the cloud.</string>
+    <string name="premium_lifetime_price">%1$s once</string>
+    <string name="premium_lifetime_buy">Buy lifetime</string>
+    <string name="premium_lifetime_owned">You are a lifetime supporter</string>
+    <string name="premium_lifetime_status_active">Lifetime supporter — 1 cloud group</string>
+    <string name="premium_lifetime_cancel_subscription_hint">You already have a subscription. If you buy lifetime, cancel the subscription in the Play Store so you do not pay twice.</string>
 </resources>

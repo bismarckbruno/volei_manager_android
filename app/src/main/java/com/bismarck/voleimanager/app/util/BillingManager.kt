@@ -43,10 +43,15 @@ object BillingManager : com.bismarck.voleimanager.app.platform.BillingService {
     private val _offers = MutableStateFlow<List<SubscriptionOffer>>(emptyList())
     override val offers: StateFlow<List<SubscriptionOffer>> = _offers.asStateFlow()
 
-    /** IDs de produto (ex.: [BillingProductIds.SINGLE_GROUP]) com uma compra ativa reconhecida
-     *  localmente. Vazio enquanto não há nenhuma assinatura ativa conhecida. */
+    /** IDs de produto (ex.: [BillingProductIds.SINGLE_GROUP], [BillingProductIds.LIFETIME]) com
+     *  uma compra ativa reconhecida localmente. Vazio enquanto não há nenhuma compra conhecida.
+     *  Assinaturas e compras únicas são consultadas separadamente e somadas aqui. */
     private val _activeProductIds = MutableStateFlow<Set<String>>(emptySet())
     override val activeProductIds: StateFlow<Set<String>> = _activeProductIds.asStateFlow()
+    private var activeSubscriptionIds: Set<String> = emptySet()
+    private var activeOneTimeIds: Set<String> = emptySet()
+    private var subscriptionOffers: List<SubscriptionOffer> = emptyList()
+    private var oneTimeOffers: List<SubscriptionOffer> = emptyList()
 
     /** Ver [AcknowledgedPurchase]. Buffer pequeno só para não perder um evento emitido antes do
      *  ViewModel terminar de se inscrever (init roda [init] e a coleta quase na mesma linha). */
@@ -96,6 +101,49 @@ object BillingManager : com.bismarck.voleimanager.app.platform.BillingService {
     }
 
     private fun queryOffers() {
+        querySubscriptionOffers()
+        queryLifetimeOffer()
+    }
+
+    /** Busca o produto de compra única "Apoiador vitalício" e o expõe como uma oferta a mais em
+     *  [offers] (sem período e sem teste grátis), para a tela Premium reaproveitar o mesmo fluxo. */
+    private fun queryLifetimeOffer() {
+        val client = billingClient ?: return
+        val product = QueryProductDetailsParams.Product.newBuilder()
+            .setProductId(BillingProductIds.LIFETIME)
+            .setProductType(BillingClient.ProductType.INAPP)
+            .build()
+        val params = QueryProductDetailsParams.newBuilder().setProductList(listOf(product)).build()
+        client.queryProductDetailsAsync(params) { billingResult, result ->
+            if (billingResult.responseCode != BillingClient.BillingResponseCode.OK) {
+                Log.d(TAG, "queryProductDetails (vitalício) falhou: ${billingResult.debugMessage}")
+                return@queryProductDetailsAsync
+            }
+            val details = result.productDetailsList.firstOrNull() ?: run {
+                // Esperado até o produto in-app existir (e estar ativo) no Play Console.
+                Log.d(TAG, "Produto vitalício não encontrado: ${result.unfetchedProductList}")
+                return@queryProductDetailsAsync
+            }
+            productDetailsCache = productDetailsCache + (details.productId to details)
+            val option = details.oneTimePurchaseOfferDetailsList?.firstOrNull()
+            oneTimeOffers = option?.let {
+                listOf(
+                    SubscriptionOffer(
+                        productId = details.productId,
+                        basePlanId = BillingProductIds.BASE_PLAN_LIFETIME,
+                        offerToken = it.offerToken.orEmpty(),
+                        formattedPrice = it.formattedPrice,
+                        billingPeriodIso = "",
+                        priceAmountMicros = it.priceAmountMicros,
+                        priceCurrencyCode = it.priceCurrencyCode
+                    )
+                )
+            }.orEmpty()
+            _offers.value = subscriptionOffers + oneTimeOffers
+        }
+    }
+
+    private fun querySubscriptionOffers() {
         val client = billingClient ?: return
         val products = listOf(BillingProductIds.SINGLE_GROUP, BillingProductIds.MULTI_GROUP).map { id ->
             QueryProductDetailsParams.Product.newBuilder()
@@ -118,8 +166,8 @@ object BillingManager : com.bismarck.voleimanager.app.platform.BillingService {
                 // Esperado até todos os produtos/planos existirem no Play Console.
                 Log.d(TAG, "Produtos não encontrados: ${queryProductDetailsResult.unfetchedProductList}")
             }
-            productDetailsCache = detailsList.associateBy { it.productId }
-            _offers.value = detailsList.flatMap { details ->
+            productDetailsCache = productDetailsCache + detailsList.associateBy { it.productId }
+            subscriptionOffers = detailsList.flatMap { details ->
                 details.subscriptionOfferDetails.orEmpty().mapNotNull { offer ->
                     // Uma oferta com teste grátis tem duas fases: a grátis (preço 0) e a
                     // recorrente. O preço mostrado é sempre o da fase recorrente (a última).
@@ -139,6 +187,7 @@ object BillingManager : com.bismarck.voleimanager.app.platform.BillingService {
                     )
                 }
             }
+            _offers.value = subscriptionOffers + oneTimeOffers
         }
     }
 
@@ -150,7 +199,7 @@ object BillingManager : com.bismarck.voleimanager.app.platform.BillingService {
         val productDetails = productDetailsCache[offer.productId] ?: return false
         val productDetailsParams = BillingFlowParams.ProductDetailsParams.newBuilder()
             .setProductDetails(productDetails)
-            .setOfferToken(offer.offerToken)
+            .apply { if (offer.offerToken.isNotEmpty()) setOfferToken(offer.offerToken) }
             .build()
         val flowParams = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(productDetailsParams))
@@ -163,17 +212,21 @@ object BillingManager : com.bismarck.voleimanager.app.platform.BillingService {
      *  reabrir o app), atualizando [activeProductIds] e reconhecendo qualquer compra pendente. */
     override fun refreshPurchases() {
         val client = billingClient ?: return
-        val params = QueryPurchasesParams.newBuilder()
-            .setProductType(BillingClient.ProductType.SUBS)
-            .build()
-        client.queryPurchasesAsync(params) { billingResult, purchases ->
-            if (billingResult.responseCode != BillingClient.BillingResponseCode.OK) {
-                Log.d(TAG, "queryPurchasesAsync falhou: ${billingResult.debugMessage}")
-                return@queryPurchasesAsync
+        listOf(BillingClient.ProductType.SUBS, BillingClient.ProductType.INAPP).forEach { type ->
+            val params = QueryPurchasesParams.newBuilder().setProductType(type).build()
+            client.queryPurchasesAsync(params) { billingResult, purchases ->
+                if (billingResult.responseCode != BillingClient.BillingResponseCode.OK) {
+                    Log.d(TAG, "queryPurchasesAsync ($type) falhou: ${billingResult.debugMessage}")
+                    return@queryPurchasesAsync
+                }
+                val active = purchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
+                val ids = active.flatMap { it.products }.toSet()
+                // Cada tipo substitui só a sua parte: assinatura expirada some, vitalício
+                // reembolsado também (a Play deixa de devolvê-lo), sem um apagar o outro.
+                if (type == BillingClient.ProductType.SUBS) activeSubscriptionIds = ids else activeOneTimeIds = ids
+                _activeProductIds.value = activeSubscriptionIds + activeOneTimeIds
+                active.forEach(::handlePurchase)
             }
-            val active = purchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
-            _activeProductIds.value = active.flatMap { it.products }.toSet()
-            active.forEach(::handlePurchase)
         }
     }
 
@@ -181,7 +234,7 @@ object BillingManager : com.bismarck.voleimanager.app.platform.BillingService {
         if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) return
         _activeProductIds.value = _activeProductIds.value + purchase.products
         purchase.products.firstOrNull()?.let { productId ->
-            _purchaseEvents.tryEmit(AcknowledgedPurchase(purchase.purchaseToken, productId))
+            _purchaseEvents.tryEmit(AcknowledgedPurchase(purchase.purchaseToken, productId, isNew = !purchase.isAcknowledged))
         }
         if (purchase.isAcknowledged) return
         val client = billingClient ?: return

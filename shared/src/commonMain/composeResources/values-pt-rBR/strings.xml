@@ -533,6 +533,7 @@
     <string name="group_type_fixed_positions">Posições Fixas</string>
     <string name="group_type_fixed_positions_desc">Dois times de 2 a 7 jogadores. Cada jogador cadastra uma posição preferida e uma segunda, e os times respeitam a composição mínima.</string>
     <string name="onboarding_group_type_question">Como o grupo vai jogar?</string>
+    <string name="onboarding_group_type_tournament_locked_hint">Campeonatos não podem mudar de tipo depois de criados. As outras regras você ainda ajusta depois.</string>
     <string name="onboarding_group_type_hint">Você pode alterar depois em "Regras do grupo".</string>
     <string name="group_type_change_confirm_title">Trocar o tipo do grupo?</string>
     <string name="group_type_change_confirm_message">A partida em andamento será cancelada e o número de jogadores por time pode ser ajustado. As posições cadastradas continuam guardadas e voltam a valer se você retornar para Posições Fixas.</string>
@@ -916,10 +917,9 @@
     <string name="elo_evolution_not_enough">O jogador precisa de pelo menos 2 partidas registradas para mostrar a evolução.</string>
     <string name="elo_evolution_hint">Toque ou arraste no gráfico para ver cada partida.</string>
     <string name="elo_evolution_locked">Veja como o Elo de cada jogador mudou partida a partida com o Premium.</string>
-    <string name="elo_evolution_current">Atual</string>
+    <string name="elo_evolution_elo">Elo</string>
     <string name="elo_evolution_change">Variação</string>
     <string name="elo_evolution_peak">Pico</string>
-    <string name="elo_evolution_average">Média</string>
     <string name="elo_evolution_low">Menor</string>
     <string name="elo_evolution_period_recent">Recente</string>
     <string name="elo_evolution_period_all">Tudo</string>
@@ -929,6 +929,11 @@
     <string name="elo_evolution_note_all">A linha tracejada é a média do Elo em todas as partidas. A variação compara o Elo selecionado com essa média.</string>
     <string name="elo_evolution_chart_description">Gráfico do Elo com %1$d partidas: está em %3$s, média de %2$s, pico de %4$s, menor de %5$s.</string>
     <string name="elo_evolution_match_n">Partida %1$d</string>
+    <string name="elo_evolution_matches_n">%1$d partidas</string>
+    <string name="elo_evolution_one_match">1 partida</string>
+    <string name="elo_evolution_note_grouped_day">Com mais de %1$d partidas, cada ponto é um dia de jogo (Elo ao fim do dia) e a faixa clara mostra de quanto a quanto ele variou no dia. Toque ou arraste no gráfico para ver cada dia.</string>
+    <string name="elo_evolution_note_grouped_week">Com mais de %1$d partidas, cada ponto é uma semana (Elo ao fim da semana) e a faixa clara mostra de quanto a quanto ele variou na semana. Toque ou arraste no gráfico para ver cada semana.</string>
+    <string name="elo_evolution_note_grouped_month">Com mais de %1$d partidas, cada ponto é um mês (Elo ao fim do mês) e a faixa clara mostra de quanto a quanto ele variou no mês. Toque ou arraste no gráfico para ver cada mês.</string>
     <string name="elo_evolution_open">ver evolução do Elo</string>
     <string name="tournament_team_color">Cor do time</string>
     <string name="tournament_team_color_hint">Usada no card do time durante as partidas dele.</string>
@@ -936,4 +941,11 @@
     <string name="tournament_team_color_default">Padrão</string>
     <string name="tournament_share_champion">Compartilhar campeão</string>
     <string name="share_made_with_app">Feito com o Voleizin</string>
+    <string name="premium_lifetime_title">Apoiador vitalício</string>
+    <string name="premium_lifetime_description">Pagamento único, sem renovação: todos os recursos Premium para sempre e 1 grupo sincronizado na nuvem.</string>
+    <string name="premium_lifetime_price">%1$s uma vez</string>
+    <string name="premium_lifetime_buy">Comprar vitalício</string>
+    <string name="premium_lifetime_owned">Você é apoiador vitalício</string>
+    <string name="premium_lifetime_status_active">Apoiador vitalício — 1 grupo na nuvem</string>
+    <string name="premium_lifetime_cancel_subscription_hint">Você já tem uma assinatura. Se comprar o vitalício, cancele a assinatura na Play Store para não pagar duas vezes.</string>
 </resources>

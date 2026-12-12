@@ -42,6 +42,12 @@ data class AppAuthUser(
 object BillingProductIds {
     const val SINGLE_GROUP = "premium_single_group"
     const val MULTI_GROUP = "premium_multi_group"
+    /** Compra única "Apoiador vitalício" (produto in-app, não assinatura): libera para sempre os
+     *  recursos Premium do aparelho e 1 grupo em nuvem (equivale ao SINGLE). Validada no backend
+     *  por `linkPurchaseToken` e guardada à parte em `users/{uid}.lifetimeEntitlement`. */
+    const val LIFETIME = "premium_lifetime"
+    /** Plano base sintético usado em [SubscriptionOffer.basePlanId] para a compra vitalícia. */
+    const val BASE_PLAN_LIFETIME = "vitalicio"
     const val BASE_PLAN_MONTHLY = "mensal"
     const val BASE_PLAN_ANNUAL = "anual"
 }
@@ -79,8 +85,10 @@ fun isoPeriodDays(period: String): Int {
 /** Compra vista pelo Play Billing neste aparelho (nova ou já conhecida de uma sessão anterior),
  *  emitida para o [VoleiViewModel][com.bismarck.voleimanager.app.ui.viewmodel.VoleiViewModel]
  *  repassar ao backend (`linkPurchaseToken`) e obter um entitlement validado de verdade — ver
- *  `purchase-validation-function`. */
-data class AcknowledgedPurchase(val purchaseToken: String, val productId: String)
+ *  `purchase-validation-function`. [isNew] = compra que ainda não tinha sido reconhecida
+ *  (acabou de acontecer), usada só para a telemetria `premium_purchased` não contar de novo a
+ *  cada abertura do app. */
+data class AcknowledgedPurchase(val purchaseToken: String, val productId: String, val isNew: Boolean = false)
 
 /** Papel concedido por um código de convite de grupo em nuvem — espelha `JoinRole` no backend
  *  (`volei_manager_backend/functions/src/groups/joinCodes.ts`). */

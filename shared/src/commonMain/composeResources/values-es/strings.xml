@@ -532,6 +532,7 @@
     <string name="group_type_fixed_positions">Posiciones fijas</string>
     <string name="group_type_fixed_positions_desc">Dos equipos de 2 a 7 jugadores. Cada jugador registra una posición preferida y una segunda, y los equipos respetan la composición mínima.</string>
     <string name="onboarding_group_type_question">¿Cómo va a jugar el grupo?</string>
+    <string name="onboarding_group_type_tournament_locked_hint">Los campeonatos no pueden cambiar de tipo después de creados. Las demás reglas todavía las puedes ajustar después.</string>
     <string name="onboarding_group_type_hint">Puedes cambiarlo después en "Reglas del grupo".</string>
     <string name="group_type_change_confirm_title">¿Cambiar el tipo de grupo?</string>
     <string name="group_type_change_confirm_message">El partido en curso se cancelará y la cantidad de jugadores por equipo puede ajustarse. Las posiciones registradas se conservan y vuelven a valer si regresas a Posiciones fijas.</string>
@@ -916,10 +917,9 @@
     <string name="elo_evolution_not_enough">El jugador necesita al menos 2 partidos registrados para mostrar la evolución.</string>
     <string name="elo_evolution_hint">Toca o arrastra en el gráfico para ver cada partido.</string>
     <string name="elo_evolution_locked">Mira cómo cambió el Elo de cada jugador partido a partido con Premium.</string>
-    <string name="elo_evolution_current">Actual</string>
+    <string name="elo_evolution_elo">Elo</string>
     <string name="elo_evolution_change">Variación</string>
     <string name="elo_evolution_peak">Pico</string>
-    <string name="elo_evolution_average">Promedio</string>
     <string name="elo_evolution_low">Mínimo</string>
     <string name="elo_evolution_period_recent">Reciente</string>
     <string name="elo_evolution_period_all">Todo</string>
@@ -929,6 +929,11 @@
     <string name="elo_evolution_note_all">La línea discontinua es el Elo promedio de todos los partidos. La variación compara el Elo seleccionado con ese promedio.</string>
     <string name="elo_evolution_chart_description">Gráfico del Elo con %1$d partidos: está en %3$s, promedio de %2$s, pico de %4$s, mínimo de %5$s.</string>
     <string name="elo_evolution_match_n">Partido %1$d</string>
+    <string name="elo_evolution_matches_n">%1$d partidos</string>
+    <string name="elo_evolution_one_match">1 partido</string>
+    <string name="elo_evolution_note_grouped_day">Con más de %1$d partidos, cada punto es un día de juego (Elo al final del día) y la franja clara muestra cuánto varió ese día. Toca o arrastra en el gráfico para ver cada día.</string>
+    <string name="elo_evolution_note_grouped_week">Con más de %1$d partidos, cada punto es una semana (Elo al final de la semana) y la franja clara muestra cuánto varió esa semana. Toca o arrastra en el gráfico para ver cada semana.</string>
+    <string name="elo_evolution_note_grouped_month">Con más de %1$d partidos, cada punto es un mes (Elo al final del mes) y la franja clara muestra cuánto varió ese mes. Toca o arrastra en el gráfico para ver cada mes.</string>
     <string name="elo_evolution_open">ver evolución del Elo</string>
     <string name="tournament_team_color">Color del equipo</string>
     <string name="tournament_team_color_hint">Se usa en la tarjeta del equipo durante sus partidos.</string>
@@ -936,4 +941,11 @@
     <string name="tournament_team_color_default">Predeterminado</string>
     <string name="tournament_share_champion">Compartir campeón</string>
     <string name="share_made_with_app">Hecho con Voleizin</string>
+    <string name="premium_lifetime_title">Apoyador vitalicio</string>
+    <string name="premium_lifetime_description">Pago único, sin renovación: todas las funciones Premium para siempre y 1 grupo sincronizado en la nube.</string>
+    <string name="premium_lifetime_price">%1$s una vez</string>
+    <string name="premium_lifetime_buy">Comprar vitalicio</string>
+    <string name="premium_lifetime_owned">Eres apoyador vitalicio</string>
+    <string name="premium_lifetime_status_active">Apoyador vitalicio — 1 grupo en la nube</string>
+    <string name="premium_lifetime_cancel_subscription_hint">Ya tienes una suscripción. Si compras el vitalicio, cancela la suscripción en Play Store para no pagar dos veces.</string>
 </resources>

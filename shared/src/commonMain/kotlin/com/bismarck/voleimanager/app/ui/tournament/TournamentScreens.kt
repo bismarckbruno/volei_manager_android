@@ -1,5 +1,10 @@
 package com.bismarck.voleimanager.app.ui.tournament
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -259,6 +265,9 @@ fun TournamentHome(
                     view = view,
                     tm = tm,
                     readOnly = isSpectator,
+                    isDarkTheme = isDarkTheme,
+                    teamAColor = viewModel.effectiveTeamAColor.collectAsState().value,
+                    teamBColor = viewModel.effectiveTeamBColor.collectAsState().value,
                     isOrganizer = !isRemote,
                     showElo = showElo,
                     onBackToLiveMatch = if (live != null) ({ showDashboard = false }) else null,
@@ -288,7 +297,7 @@ private fun TournamentTeamsSheet(
     onNewPlayer: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, contentWindowInsets = { WindowInsets(0, 0, 0, 0) }) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, modifier = Modifier.statusBarsPadding(), contentWindowInsets = { WindowInsets(0, 0, 0, 0) }) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -338,7 +347,10 @@ fun TournamentDashboard(
     showElo: Boolean,
     onBackToLiveMatch: (() -> Unit)?,
     onShowTeams: () -> Unit = {},
-    onShareChampion: (() -> Unit)? = null
+    onShareChampion: (() -> Unit)? = null,
+    isDarkTheme: Boolean = false,
+    teamAColor: com.bismarck.voleimanager.app.ui.viewmodel.TeamAccentColor = com.bismarck.voleimanager.app.ui.viewmodel.TeamAccentColor.BLUE,
+    teamBColor: com.bismarck.voleimanager.app.ui.viewmodel.TeamAccentColor = com.bismarck.voleimanager.app.ui.viewmodel.TeamAccentColor.YELLOW
 ) {
     val tabs = buildList {
         add(DashboardTab.GAMES)
@@ -391,7 +403,7 @@ fun TournamentDashboard(
             }
         }
         when (current) {
-            DashboardTab.GAMES -> GamesTab(view, tm, readOnly, isOrganizer, showElo, onMatchClick, onBackToLiveMatch, onStart = { confirmStart = it }, onShowTeams = onShowTeams, onShareChampion = onShareChampion)
+            DashboardTab.GAMES -> GamesTab(view, tm, readOnly, isOrganizer, showElo, onMatchClick, onBackToLiveMatch, onStart = { confirmStart = it }, onShowTeams = onShowTeams, onShareChampion = onShareChampion, isDarkTheme = isDarkTheme, teamAColor = teamAColor, teamBColor = teamBColor)
             DashboardTab.BRACKET -> BracketTab(view, onMatchClick)
             DashboardTab.STANDINGS -> StandingsTab(view)
         }
@@ -419,7 +431,10 @@ private fun GamesTab(
     onBackToLiveMatch: (() -> Unit)?,
     onStart: (TournamentMatch) -> Unit,
     onShowTeams: () -> Unit,
-    onShareChampion: (() -> Unit)? = null
+    onShareChampion: (() -> Unit)? = null,
+    isDarkTheme: Boolean = false,
+    teamAColor: com.bismarck.voleimanager.app.ui.viewmodel.TeamAccentColor = com.bismarck.voleimanager.app.ui.viewmodel.TeamAccentColor.BLUE,
+    teamBColor: com.bismarck.voleimanager.app.ui.viewmodel.TeamAccentColor = com.bismarck.voleimanager.app.ui.viewmodel.TeamAccentColor.YELLOW
 ) {
     val numbers = view.matchNumbers
     val ordered = view.matches.sortedWith(TournamentEngine.matchOrder).filter { it.status != TournamentMatchStatus.BYE.name }
@@ -464,7 +479,10 @@ private fun GamesTab(
                     view = view,
                     match = next,
                     number = numbers[next.id],
-                    onStart = if (readOnly) null else ({ onStart(next) })
+                    onStart = if (readOnly) null else ({ onStart(next) }),
+                    isDarkTheme = isDarkTheme,
+                    teamAColor = teamAColor,
+                    teamBColor = teamBColor
                 )
             }
         }
@@ -531,13 +549,42 @@ private fun SpectatorBanner() {
     }
 }
 
-/** Destaque do próximo confronto (mesma forma arredondada do card de time). */
+/**
+ * Destaque do próximo confronto (mesma forma arredondada do card de time). Cada metade do card leva
+ * a cor do time daquele lado (a escolhida por um admin Premium ou a padrão do lado, como na tela da
+ * partida), separadas por uma barra diagonal na cor da superfície que marca o embate.
+ */
 @Composable
-private fun NextMatchCard(view: TournamentView, match: TournamentMatch, number: Int?, onStart: (() -> Unit)?) {
-    Card(
-        shape = RoundedCornerShape(32.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        modifier = Modifier.fillMaxWidth()
+private fun NextMatchCard(
+    view: TournamentView,
+    match: TournamentMatch,
+    number: Int?,
+    onStart: (() -> Unit)?,
+    isDarkTheme: Boolean,
+    teamAColor: com.bismarck.voleimanager.app.ui.viewmodel.TeamAccentColor,
+    teamBColor: com.bismarck.voleimanager.app.ui.viewmodel.TeamAccentColor
+) {
+    val home = view.team(match.homeTeamId)
+    val away = view.team(match.awayTeamId)
+    val (homeAccent, awayAccent) = resolveTournamentTeamColors(home?.accent, away?.accent, teamAColor, teamBColor)
+    val homeFamily = teamAccentColorFamily(homeAccent, isDarkTheme)
+    val awayFamily = teamAccentColorFamily(awayAccent, isDarkTheme)
+    val barColor = MaterialTheme.colorScheme.surface
+    val labelColor = MaterialTheme.colorScheme.onPrimaryContainer
+    val shape = RoundedCornerShape(32.dp)
+    Box(
+        Modifier.fillMaxWidth().clip(shape).drawBehind {
+            // Fundo do visitante e, por cima, a área do mandante até a diagonal.
+            drawRect(awayFamily.colorContainer)
+            val slant = 22.dp.toPx()
+            val top = Offset(size.width / 2 + slant, 0f)
+            val bottom = Offset(size.width / 2 - slant, size.height)
+            val homeArea = Path().apply {
+                moveTo(0f, 0f); lineTo(top.x, top.y); lineTo(bottom.x, bottom.y); lineTo(0f, size.height); close()
+            }
+            drawPath(homeArea, homeFamily.colorContainer)
+            drawLine(barColor, top, bottom, strokeWidth = 6.dp.toPx())
+        }
     ) {
         Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val dateText = match.scheduledDate?.let { " · " + AppDateTime.isoToDisplayDate(it) }.orEmpty()
@@ -545,17 +592,18 @@ private fun NextMatchCard(view: TournamentView, match: TournamentMatch, number: 
                 stringResource(Res.string.tournament_next_match, number ?: 0).uppercase() + dateText,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
+                color = labelColor
             )
             Text(
                 "${matchPhaseLabel(match, view.matches)} · ${matchFormatLabel(MatchFormat.fromStoredValue(match.matchFormat ?: view.settings.matchFormat))}",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
+                color = labelColor
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(tournamentTeamName(view.team(match.homeTeamId)), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.weight(1f))
-                Text("×", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(horizontal = 8.dp))
-                Text(tournamentTeamName(view.team(match.awayTeamId)), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.weight(1f))
+                Text(tournamentTeamName(home), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = homeFamily.onColorContainer, modifier = Modifier.weight(1f))
+                // Espaço para a barra diagonal, que faz o papel do "×" (lido pelo leitor de tela).
+                Box(Modifier.width(32.dp).semantics { contentDescription = "×" })
+                Text(tournamentTeamName(away), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = awayFamily.onColorContainer, modifier = Modifier.weight(1f))
             }
             if (onStart != null) {
                 Button(onClick = onStart, modifier = Modifier.fillMaxWidth().height(48.dp)) {
@@ -1105,8 +1153,10 @@ fun TournamentMatchScreen(
             TextButton(onClick = { confirmCancel = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Text(stringResource(Res.string.cancel_match), color = MaterialTheme.colorScheme.error)
             }
+            // Embaixo do "Cancelar partida" fica só o respiro da coluna (8dp), o mesmo que há acima dele.
+        } else {
+            Spacer(Modifier.height(24.dp))
         }
-        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -1179,7 +1229,7 @@ fun TournamentTeamEditSheet(
         )
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, contentWindowInsets = { WindowInsets(0, 0, 0, 0) }) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, modifier = Modifier.statusBarsPadding(), contentWindowInsets = { WindowInsets(0, 0, 0, 0) }) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(horizontal = 24.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)

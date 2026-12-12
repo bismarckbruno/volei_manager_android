@@ -1044,6 +1044,11 @@ internal fun PremiumPlansSection(
     val effectiveBasePlanId by viewModel.effectivePremiumBasePlanId.collectAsState()
     val subscriptionOffers by viewModel.subscriptionOffers.collectAsState()
     val canPurchasePremium by viewModel.canPurchasePremium.collectAsState()
+    val isLifetime by viewModel.isLifetimeSupporter.collectAsState()
+    val hasActiveSubscription by viewModel.hasActiveSubscription.collectAsState()
+    val lifetimeOffer by viewModel.lifetimeOffer.collectAsState()
+    // Vitalício sem assinatura por cima: o plano em vigor é o do vitalício, não o "Premium One".
+    val lifetimeOnly = isLifetime && !hasActiveSubscription && !debugPremiumOverride
     val actions = LocalPlatformActions.current
 
     // Só recolhe de fato quando já é premium: quem ainda não assinou precisa ver os planos
@@ -1099,7 +1104,9 @@ internal fun PremiumPlansSection(
             )
         }
         Text(
-            if (hasPremiumAccess) {
+            if (lifetimeOnly) {
+                stringResource(Res.string.premium_lifetime_status_active)
+            } else if (hasPremiumAccess) {
                 val planNameRes = if (effectivePlanTier == CloudPlanTier.MULTI) {
                     Res.string.cloud_sync_plan_multi_name
                 } else {
@@ -1176,7 +1183,7 @@ internal fun PremiumPlansSection(
                     it.productId == BillingProductIds.MULTI_GROUP && it.basePlanId == BillingProductIds.BASE_PLAN_ANNUAL
                 }
 
-                val singleActive = hasPremiumAccess && effectivePlanTier == CloudPlanTier.SINGLE
+                val singleActive = hasPremiumAccess && effectivePlanTier == CloudPlanTier.SINGLE && !lifetimeOnly
                 val multiActive = hasPremiumAccess && effectivePlanTier == CloudPlanTier.MULTI
 
                 PlanOptionRow(
@@ -1215,6 +1222,13 @@ internal fun PremiumPlansSection(
                     onSubscribeAnnualClick = { viewModel.purchasePremiumPlan(actions.host, CloudPlanTier.MULTI, annual = true) }
                 )
                 Spacer(Modifier.height(16.dp))
+                LifetimeOptionRow(
+                    price = lifetimeOffer?.formattedPrice,
+                    owned = isLifetime,
+                    showSubscriptionWarning = hasActiveSubscription && !isLifetime,
+                    onBuyClick = { viewModel.purchaseLifetime(actions.host) }
+                )
+                Spacer(Modifier.height(16.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f))
                 Spacer(Modifier.height(20.dp))
                 Text(
@@ -1229,7 +1243,7 @@ internal fun PremiumPlansSection(
                 // API pública de cliente para cancelar do lado do app) — abre a tela de gestão de
                 // assinaturas do Google Play já filtrada pelo produto ativo. Só faz sentido para
                 // quem tem uma assinatura de verdade (não a simulação de debug).
-                if (hasPremiumAccess && !debugPremiumOverride) {
+                if (hasPremiumAccess && !debugPremiumOverride && hasActiveSubscription) {
                     Spacer(Modifier.height(16.dp))
                     val activeProductId = if (effectivePlanTier == CloudPlanTier.MULTI) {
                         BillingProductIds.MULTI_GROUP
@@ -1285,6 +1299,65 @@ internal fun PremiumPlansSection(
  *  código de moeda vier inválido/ausente (nunca deveria acontecer com dados reais da Play Store). */
 private fun monthlyEquivalentFormatted(offer: SubscriptionOffer): String =
     formatCurrency(offer.priceAmountMicros / 12.0 / 1_000_000.0, offer.priceCurrencyCode) ?: offer.formattedPrice
+
+/**
+ * "Apoiador vitalício": pagamento único que libera para sempre todos os recursos Premium e 1
+ * grupo na nuvem. Quem já assina vê o aviso de que precisa cancelar a assinatura na Play Store
+ * (o app não cancela sozinho) para não pagar duas vezes.
+ */
+@Composable
+private fun LifetimeOptionRow(
+    price: String?,
+    owned: Boolean,
+    showSubscriptionWarning: Boolean,
+    onBuyClick: () -> Unit
+) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(Res.string.premium_lifetime_title),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f)
+        )
+        if (owned) {
+            Text(
+                stringResource(Res.string.cloud_sync_plan_active_badge),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+    Spacer(Modifier.height(4.dp))
+    Text(
+        stringResource(Res.string.premium_lifetime_description),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    if (price != null) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(Res.string.premium_lifetime_price, price),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+    if (showSubscriptionWarning) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(Res.string.premium_lifetime_cancel_subscription_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error
+        )
+    }
+    Spacer(Modifier.height(8.dp))
+    OutlinedButton(onClick = onBuyClick, enabled = !owned, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            stringResource(
+                if (owned) Res.string.premium_lifetime_owned else Res.string.premium_lifetime_buy
+            )
+        )
+    }
+}
 
 @Composable
 private fun PlanOptionRow(

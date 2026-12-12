@@ -4130,8 +4130,12 @@ private fun GroupOnboardingGroupTypeCard(
                 )
             }
             Spacer(Modifier.height(16.dp))
+            // Campeonatos não mudam de tipo depois de criados; os grupos rotativos mudam à vontade.
             Text(
-                text = stringResource(Res.string.onboarding_team_size_hint),
+                text = stringResource(
+                    if (selectedType.isTournament) Res.string.onboarding_group_type_tournament_locked_hint
+                    else Res.string.onboarding_team_size_hint
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

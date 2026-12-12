@@ -260,8 +260,8 @@ internal fun <T> SegmentedChoice(options: List<Pair<T, String>>, selected: T, on
 }
 
 /**
- * Ação secundária dentro de um card do assistente. O destaque usa primaryContainer (contrasta com o
- * surfaceVariant do card, ao contrário do tom "tonal" padrão); a outra ação é contornada.
+ * Ação secundária dentro de um card do assistente. O destaque usa primaryContainer com borda primary (o
+ * azul claro sozinho quase some no surfaceVariant do card); a outra ação é contornada em cinza.
  */
 @Composable
 internal fun WizardActionButton(icon: ImageVector, label: String, emphasized: Boolean, onClick: () -> Unit) {
@@ -277,6 +277,8 @@ internal fun WizardActionButton(icon: ImageVector, label: String, emphasized: Bo
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             ),
+            // Borda azul: o azul claro sozinho quase some no surfaceVariant do card.
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
             content = content
         )
     } else {

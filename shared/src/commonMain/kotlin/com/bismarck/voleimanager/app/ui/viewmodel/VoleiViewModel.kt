@@ -477,6 +477,9 @@ fun resolveReturningPlayers(
     return ReturningPlayersResolution(returningIds, nextResting, nextWaiting)
 }
 
+/** Valor de `plan_tier` na telemetria do funil para a compra vitalícia. */
+private const val LIFETIME_PLAN_TIER = "LIFETIME"
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class VoleiViewModel(
     private val repository: VoleiRepository,
@@ -966,6 +969,9 @@ class VoleiViewModel(
             when {
                 BillingProductIds.MULTI_GROUP in productIds -> CloudPlanTier.MULTI
                 BillingProductIds.SINGLE_GROUP in productIds -> CloudPlanTier.SINGLE
+                // "Apoiador vitalício" equivale ao SINGLE (1 grupo em nuvem) para sempre; uma
+                // assinatura MULTI ativa vence enquanto durar (mesma regra do backend).
+                BillingProductIds.LIFETIME in productIds -> CloudPlanTier.SINGLE
                 else -> CloudPlanTier.NONE
             }
         }
@@ -1031,6 +1037,47 @@ class VoleiViewModel(
     /** Ofertas de assinatura disponíveis na Play Store (preço já formatado/localizado), vindas do
      *  [BillingManager] — vazio até os produtos existirem no Play Console e o billing conectar. */
     val subscriptionOffers: StateFlow<List<SubscriptionOffer>> = billing.offers
+
+    /** `true` quando a compra única "Apoiador vitalício" ([BillingProductIds.LIFETIME]) está ativa
+     *  neste aparelho/conta da Play (não renova; só some com reembolso). */
+    val isLifetimeSupporter: StateFlow<Boolean> = billing.activeProductIds
+        .map { BillingProductIds.LIFETIME in it }
+        .stateIn(viewModelScope, screenDataSharing, false)
+
+    /** `true` quando há uma assinatura (mensal/anual) ativa — usado para avisar quem compra o
+     *  vitalício de que precisa cancelar a assinatura na Play Store para não pagar duas vezes. */
+    val hasActiveSubscription: StateFlow<Boolean> = billing.activeProductIds
+        .map { BillingProductIds.SINGLE_GROUP in it || BillingProductIds.MULTI_GROUP in it }
+        .stateIn(viewModelScope, screenDataSharing, false)
+
+    /** Oferta do "Apoiador vitalício" (preço da Play), ou `null` até o produto existir no Play
+     *  Console e o billing carregar. */
+    val lifetimeOffer: StateFlow<SubscriptionOffer?> = billing.offers
+        .map { offers -> offers.firstOrNull { it.productId == BillingProductIds.LIFETIME } }
+        .stateIn(viewModelScope, screenDataSharing, null)
+
+    /**
+     * Compra única "Apoiador vitalício": libera para sempre os recursos Premium do aparelho e 1
+     * grupo em nuvem. Mesmo bloqueio de [purchasePremiumPlan] (login + e-mail confirmado), porque
+     * o vitalício também é ligado à conta no backend para liberar o grupo em nuvem.
+     */
+    fun purchaseLifetime(host: PlatformHost) {
+        val user = currentUser.value
+        if (user == null) {
+            showMessage(strings.get(Res.string.premium_purchase_gating_login_required))
+            return
+        }
+        if (!user.emailVerified) {
+            showMessage(strings.get(Res.string.premium_purchase_gating_verify_required))
+            return
+        }
+        val offer = lifetimeOffer.value
+        if (offer == null || !purchaseLauncher.launch(host, offer)) {
+            showMessage(strings.get(Res.string.cloud_sync_plan_offer_unavailable))
+            return
+        }
+        telemetry.logPurchaseStarted(LIFETIME_PLAN_TIER, false, false)
+    }
 
     /** Melhor oferta disponível para [tier] (mensal ou anual, conforme [annual]), ou `null` se as
      *  ofertas ainda não carregaram (ex.: produto ainda não cadastrado no Play Console, ou sem
@@ -3111,11 +3158,29 @@ class VoleiViewModel(
         onPlatformInit()
         viewModelScope.launch {
             billing.purchaseEvents.collect { event ->
+                if (event.isNew) {
+                    val tier = when (event.productId) {
+                        BillingProductIds.LIFETIME -> LIFETIME_PLAN_TIER
+                        BillingProductIds.MULTI_GROUP -> CloudPlanTier.MULTI.name
+                        else -> CloudPlanTier.SINGLE.name
+                    }
+                    val annual = _premiumBasePlanByProduct.value[event.productId] == BillingProductIds.BASE_PLAN_ANNUAL
+                    telemetry.logPremiumPurchased(tier, annual)
+                }
+                // Sem login não há conta para vincular (ex.: código promocional resgatado direto na
+                // Play Store): o Premium já vale no aparelho e o vínculo acontece ao entrar.
+                if (auth.currentUser.first() == null) return@collect
                 val error = cloudFunctions.linkPurchaseToken(event.purchaseToken, event.productId)
                 if (error != null) {
                     AppLog.d("VoleiViewModel", "linkPurchaseToken (best-effort) falhou: $error")
                     showMessage(strings.get(Res.string.cloud_sync_purchase_link_error))
                 }
+            }
+        }
+        // Ao entrar na conta, reconsulta as compras para vinculá-las ao backend na hora.
+        viewModelScope.launch {
+            auth.currentUser.map { it?.uid }.distinctUntilChanged().collect { uid ->
+                if (uid != null) billing.refreshPurchases()
             }
         }
         _debugPremiumOverride.value =

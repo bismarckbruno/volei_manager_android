@@ -93,4 +93,55 @@ class EloEvolutionTest {
     fun noLogsMeansNoEvolution() {
         assertNull(EloEvolution.forPlayer(emptyList(), playerId = 1, name = "Ana"))
     }
+
+    /** [perDay] partidas por dia, a partir de 2026-01-05 (segunda), Elo subindo 1 por partida. */
+    private fun daily(days: Int, perDay: Int): EloEvolution {
+        val start = AppDateTime.utcMillisFromIsoDate("2026-01-05")!!
+        val points = (0 until days).flatMap { d ->
+            val date = AppDateTime.isoDateFromUtcMillis(start + d * 86_400_000L)
+            (0 until perDay).map { m -> EloPoint(date, 1200.0 + d * perDay + m, null) }
+        }
+        return EloEvolution.of(points)
+    }
+
+    @Test
+    fun upTo200MatchesKeepsOnePointPerMatch() {
+        val chart = daily(days = 20, perDay = 10).chart()
+        assertEquals(EloGrouping.MATCH, chart.grouping)
+        assertEquals(200, chart.points.size)
+        assertEquals(1, chart.points[7].matches)
+    }
+
+    @Test
+    fun moreThan200MatchesGroupsByDay() {
+        val evolution = daily(days = 30, perDay = 8)
+        val chart = evolution.chart()
+        assertEquals(EloGrouping.DAY, chart.grouping)
+        assertEquals(30, chart.points.size)
+        val day = chart.points[2]
+        assertEquals(8, day.matches)
+        assertEquals(1200.0 + 16, day.min)
+        assertEquals(1200.0 + 23, day.max)
+        assertEquals(day.max, day.elo) // Elo ao fim do dia
+        assertEquals(23, day.lastMatchIndex)
+        assertEquals("2026-01-07", day.firstDate)
+    }
+
+    @Test
+    fun tooManyDaysGroupsByWeekStartingMonday() {
+        val chart = daily(days = 210, perDay = 2).chart()
+        assertEquals(EloGrouping.WEEK, chart.grouping)
+        assertEquals(30, chart.points.size)
+        assertEquals("2026-01-05", chart.points[0].firstDate)
+        assertEquals("2026-01-11", chart.points[0].lastDate)
+        assertEquals(14, chart.points[0].matches)
+    }
+
+    @Test
+    fun tooManyWeeksGroupsByMonth() {
+        val chart = daily(days = 1500, perDay = 1).chart()
+        assertEquals(EloGrouping.MONTH, chart.grouping)
+        assertEquals("2026-01-05", chart.points[0].firstDate)
+        assertEquals("2026-01-31", chart.points[0].lastDate)
+    }
 }
