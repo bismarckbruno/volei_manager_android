@@ -109,7 +109,7 @@
     <string name="cloud_sync_debug_simulate_single">Simulate 1 group</string>
     <string name="cloud_sync_debug_simulate_multi">Simulate up to 5 groups</string>
     <string name="cloud_sync_debug_cancel_simulation">Cancel simulation</string>
-    <string name="cloud_sync_spectator_support_title">Support Voleizin</string>
+    <string name="cloud_sync_spectator_support_title">Support Volley Manager</string>
     <string name="cloud_sync_spectator_support_description">As a viewer you don't need to sync a group, but subscribing to either plan below also helps cover the real costs of keeping the app running, maintained, and improved — and unlocks custom team colors for you (applied only on this device). Thank you!</string>
     <string name="cloud_sync_groups_title">Synced groups</string>
     <string name="cloud_sync_groups_hint">Choose which local group(s) stay synced in the cloud. Changing which group is premium is allowed at most once every 15 days.</string>
@@ -150,7 +150,7 @@
     <string name="spectator_code_copy">Copy code</string>
     <string name="spectator_code_copied">Code copied.</string>
     <string name="spectator_code_share_button">Share code</string>
-    <string name="spectator_code_share_text">Join my volleyball group on Voleizin as an observer! Code: %1$s\nDon't have the app yet? Get it here: %2$s</string>
+    <string name="spectator_code_share_text">Join my volleyball group on Volley Manager as an observer! Code: %1$s\nDon't have the app yet? Get it here: %2$s</string>
     <string name="spectator_code_qr_button">Show QR code</string>
     <string name="spectator_code_qr_title">Observer code QR</string>
     <string name="spectator_code_qr_hint">Have the person scan this code with their phone's camera, then open the app and paste the code shown below.</string>
@@ -940,7 +940,7 @@
     <string name="tournament_team_color_locked">Pick a color for each team with Premium.</string>
     <string name="tournament_team_color_default">Default</string>
     <string name="tournament_share_champion">Share champion</string>
-    <string name="share_made_with_app">Made with Voleizin</string>
+    <string name="share_made_with_app">Made with Volley Manager</string>
     <string name="premium_lifetime_title">Lifetime supporter</string>
     <string name="premium_lifetime_description">One-time payment, no renewal: every Premium feature forever and 1 group synced to the cloud.</string>
     <string name="premium_lifetime_price">%1$s once</string>

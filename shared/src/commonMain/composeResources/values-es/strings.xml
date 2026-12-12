@@ -109,7 +109,7 @@
     <string name="cloud_sync_debug_simulate_single">Simular 1 grupo</string>
     <string name="cloud_sync_debug_simulate_multi">Simular hasta 5 grupos</string>
     <string name="cloud_sync_debug_cancel_simulation">Cancelar simulación</string>
-    <string name="cloud_sync_spectator_support_title">Apoya a Voleizin</string>
+    <string name="cloud_sync_spectator_support_title">Apoya a Voleicito</string>
     <string name="cloud_sync_spectator_support_description">Como espectador(a) no necesitas sincronizar ningún grupo, pero suscribirte a cualquiera de los planes de abajo también ayuda a cubrir los costos reales de mantener la app funcionando, con mantenimiento y mejoras — y desbloquea la personalización de colores de equipo solo para ti (aplicada únicamente en este dispositivo). ¡Gracias!</string>
     <string name="cloud_sync_groups_title">Grupos sincronizados</string>
     <string name="cloud_sync_groups_hint">Elige qué grupo(s) local(es) permanecen sincronizados en la nube. Cambiar cuál grupo es premium está permitido como máximo una vez cada 15 días.</string>
@@ -150,7 +150,7 @@
     <string name="spectator_code_copy">Copiar código</string>
     <string name="spectator_code_copied">Código copiado.</string>
     <string name="spectator_code_share_button">Compartir código</string>
-    <string name="spectator_code_share_text">¡Únete a mi grupo de vóley en Voleizin como espectador! Código: %1$s\n¿Aún no tienes la app? Descárgala aquí: %2$s</string>
+    <string name="spectator_code_share_text">¡Únete a mi grupo de vóley en Voleicito como espectador! Código: %1$s\n¿Aún no tienes la app? Descárgala aquí: %2$s</string>
     <string name="spectator_code_qr_button">Mostrar código QR</string>
     <string name="spectator_code_qr_title">QR del código de espectador</string>
     <string name="spectator_code_qr_hint">Pide a la persona que escanee este código con la cámara del celular, abra la app y pegue el código que aparece abajo.</string>
@@ -940,7 +940,7 @@
     <string name="tournament_team_color_locked">Elige un color para cada equipo con Premium.</string>
     <string name="tournament_team_color_default">Predeterminado</string>
     <string name="tournament_share_champion">Compartir campeón</string>
-    <string name="share_made_with_app">Hecho con Voleizin</string>
+    <string name="share_made_with_app">Hecho con Voleicito</string>
     <string name="premium_lifetime_title">Apoyador vitalicio</string>
     <string name="premium_lifetime_description">Pago único, sin renovación: todas las funciones Premium para siempre y 1 grupo sincronizado en la nube.</string>
     <string name="premium_lifetime_price">%1$s una vez</string>
