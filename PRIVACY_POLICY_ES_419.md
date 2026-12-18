@@ -68,7 +68,7 @@ Usted controla sus datos locales:
 
 Si se usa la sincronización premium en la nube, eliminar un grupo sincronizado en la app también borra los datos de ese grupo en la nube (jugadores, marcador en vivo, historial de partidos, registros de Elo, registros de miembros/espectadores y códigos de invitación) de nuestros servidores; esta acción no se puede deshacer. Eliminar su cuenta también borra el registro de su cuenta y todos los grupos en la nube de los que sea propietario, incluso si la app no pudo confirmar la eliminación antes de que se eliminara la cuenta. Cancelar una suscripción detiene los cobros futuros, pero por sí solo no elimina sus datos en la nube; use la eliminación de grupo o de cuenta dentro de la app para eso.
 
-Después de eliminar una cuenta, podemos conservar el registro que vincula el token de compra con el antiguo identificador de la cuenta, que se usa para procesar avisos posteriores de Google Play, como los reembolsos. No contiene nombre, correo electrónico ni datos de la tarjeta. Puede solicitar su eliminación por los canales de contacto de la Sección 12.
+Eliminar su cuenta también borra los tokens de compra vinculados a ella. Sus compras siguen en su cuenta de Google: si inicia sesión en una cuenta nueva, la app las vincula de nuevo. Eliminar la cuenta no cancela una suscripción: cancélela en Google Play.
 
 ### 10. Niños
 La aplicación no está dirigida a menores de 13 años y no recopila intencionalmente datos personales de niños.

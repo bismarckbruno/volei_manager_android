@@ -68,7 +68,7 @@ Você controla seus dados locais:
 
 Se a sincronização premium em nuvem for usada, excluir um grupo sincronizado no app também apaga os dados desse grupo na nuvem (jogadores, placar ao vivo, histórico de partidas, registros de Elo, registros de membros/espectadores e códigos de convite) dos nossos servidores — essa ação não pode ser desfeita. Excluir sua conta também apaga o registro da sua conta e todos os grupos em nuvem dos quais você é proprietário, mesmo que o app não tenha conseguido confirmar a exclusão antes de a conta ser removida. Cancelar uma assinatura interrompe as cobranças futuras, mas não apaga, por si só, seus dados em nuvem — use a exclusão de grupo ou de conta pelo app para isso.
 
-Depois que uma conta é excluída, podemos manter o registro que liga o token da compra ao antigo identificador da conta, usado para tratar avisos posteriores do Google Play, como reembolsos. Ele não contém nome, e-mail nem dados do cartão. Você pode pedir a remoção dele pelos canais de contato da Seção 12.
+Excluir sua conta também apaga os tokens de compra vinculados a ela. Suas compras continuam na sua conta do Google: se você entrar em uma conta nova, o app as vincula de novo. Excluir a conta não cancela uma assinatura: cancele-a no Google Play.
 
 ### 10. Crianças
 O aplicativo não é direcionado a menores de 13 anos e não coleta intencionalmente dados pessoais de crianças.

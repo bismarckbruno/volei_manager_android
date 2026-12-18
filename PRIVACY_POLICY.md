@@ -68,7 +68,7 @@ You control your local data:
 
 If premium cloud sync is used, deleting a synced group in the app also erases that group's cloud data (players, live scoreboard, match history, Elo logs, member/spectator records, and invite codes) from our servers — this cannot be undone. Deleting your account similarly erases your account record and all cloud groups you own, even if the app couldn't confirm the deletion before the account was removed. Canceling a subscription stops future billing but does not, by itself, delete your cloud data — use the in-app group deletion or account deletion for that.
 
-After an account is deleted, we may keep the record that links a purchase token to the former account identifier, used to process later notices from Google Play, such as refunds. It contains no name, e-mail address, or card details. You can ask for its removal through the contact channels in Section 12.
+Deleting your account also removes the purchase tokens linked to it. Your purchases stay with your Google account: if you sign in to a new account, the app links them again. Deleting your account does not cancel a subscription: cancel it in Google Play.
 
 ### 10. Children
 The app is not directed to children under 13 and does not knowingly collect children's personal data.
