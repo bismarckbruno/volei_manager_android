@@ -6,6 +6,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.firestore
+import com.google.android.gms.tasks.Task
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -19,6 +20,10 @@ private const val TOURNAMENT_STATE_DOC_ID = "tournament"
 private const val TOURNAMENT_REQUEST_DOC_ID = "tournamentRequest"
 private const val HISTORY_COLLECTION = "history"
 private const val ELO_LOGS_COLLECTION = "eloLogs"
+private const val BACKUP_COLLECTION = "backup"
+private const val BACKUP_META_DOC_ID = "meta"
+private const val BACKUP_CHUNK_PREFIX = "chunk_"
+private const val FIELD_OWNER_UID = "ownerUid"
 private const val FIELD_VISIBILITY = "visibility"
 private const val FIELD_SHARE_HISTORY = "shareHistoryWithObservers"
 private const val FIELD_SHOW_ELO = "showEloToObservers"
@@ -643,5 +648,100 @@ object CloudSyncManager : com.bismarck.voleimanager.app.platform.CloudSyncServic
                 trySend(data?.let { runCatching { parse(it) }.getOrNull() })
             }
         awaitClose { registration.remove() }
+    }
+    // ---------------------------------------------------------------------------------------
+    // Cópia completa do grupo ("Restaurar grupos da nuvem")
+    // ---------------------------------------------------------------------------------------
+
+    /** Espera a [Task] terminar: o resultado, ou `null` se ela falhou. */
+    private suspend fun <T> Task<T>.awaitOrNull(): T? = suspendCancellableCoroutine { cont ->
+        addOnCompleteListener { task -> cont.resume(if (task.isSuccessful) task.result else null) }
+    }
+
+    private suspend fun Task<*>.awaitSuccess(): Boolean = suspendCancellableCoroutine { cont ->
+        addOnCompleteListener { task -> cont.resume(task.isSuccessful) }
+    }
+
+    /** Grava os pedaços e o `meta` num único lote: quem restaura nunca vê uma cópia pela
+     *  metade. Pedaços que sobraram de uma cópia anterior maior são apagados no mesmo lote. */
+    override suspend fun uploadGroupBackup(cloudGroupId: String, groupName: String, groupType: String, json: String): Boolean {
+        val firestore = firestoreOrNull() ?: return false
+        return try {
+            val chunks = splitCloudBackup(json)
+            if (chunks.size > CLOUD_BACKUP_MAX_CHUNKS) {
+                Log.d(TAG, "Cópia do grupo grande demais para a nuvem (${json.length} caracteres)")
+                return false
+            }
+            val backup = groupDoc(firestore, cloudGroupId).collection(BACKUP_COLLECTION)
+            val metaRef = backup.document(BACKUP_META_DOC_ID)
+            val previous = metaRef.get().awaitOrNull() ?: return false
+            val previousCount = previous.getLong("chunkCount")?.toInt() ?: 0
+            val batch = firestore.batch()
+            chunks.forEachIndexed { i, chunk ->
+                batch.set(backup.document("$BACKUP_CHUNK_PREFIX$i"), mapOf("data" to chunk))
+            }
+            for (i in chunks.size until previousCount) batch.delete(backup.document("$BACKUP_CHUNK_PREFIX$i"))
+            batch.set(
+                metaRef,
+                mapOf(
+                    "version" to 1,
+                    "chunkCount" to chunks.size,
+                    "length" to json.length,
+                    "groupName" to groupName,
+                    "groupType" to groupType,
+                    "updatedAt" to AppDateTime.nowMillis()
+                )
+            )
+            batch.commit().awaitSuccess()
+        } catch (e: Exception) {
+            Log.d(TAG, "Falha ao guardar a cópia do grupo (best-effort): ${e.message}")
+            false
+        }
+    }
+
+    override suspend fun listOwnedGroupBackups(ownerUid: String): List<CloudGroupBackupInfo>? {
+        val firestore = firestoreOrNull() ?: return null
+        return try {
+            val groups = firestore.collection(CLOUD_GROUPS_COLLECTION)
+                .whereEqualTo(FIELD_OWNER_UID, ownerUid)
+                .get().awaitOrNull() ?: return null
+            groups.documents.mapNotNull { group ->
+                val meta = group.reference.collection(BACKUP_COLLECTION).document(BACKUP_META_DOC_ID)
+                    .get().awaitOrNull()
+                if (meta == null || !meta.exists()) return@mapNotNull null
+                CloudGroupBackupInfo(
+                    cloudGroupId = group.id,
+                    groupName = meta.getString("groupName").orEmpty(),
+                    groupType = meta.getString("groupType"),
+                    updatedAt = meta.getLong("updatedAt") ?: 0L,
+                    isActive = group.getBoolean(FIELD_IS_ACTIVE) ?: true
+                )
+            }.sortedByDescending { it.updatedAt }
+        } catch (e: Exception) {
+            Log.d(TAG, "Falha ao listar as cópias dos grupos: ${e.message}")
+            null
+        }
+    }
+
+    override suspend fun downloadGroupBackup(cloudGroupId: String): String? {
+        val firestore = firestoreOrNull() ?: return null
+        return try {
+            val backup = groupDoc(firestore, cloudGroupId).collection(BACKUP_COLLECTION)
+            val meta = backup.document(BACKUP_META_DOC_ID).get().awaitOrNull() ?: return null
+            if (!meta.exists()) return null
+            val count = meta.getLong("chunkCount")?.toInt() ?: return null
+            val text = StringBuilder()
+            for (i in 0 until count) {
+                val chunk = backup.document("$BACKUP_CHUNK_PREFIX$i").get().awaitOrNull()
+                    ?.getString("data") ?: return null
+                text.append(chunk)
+            }
+            val expectedLength = meta.getLong("length")?.toInt()
+            if (expectedLength != null && expectedLength != text.length) return null
+            text.toString()
+        } catch (e: Exception) {
+            Log.d(TAG, "Falha ao baixar a cópia do grupo: ${e.message}")
+            null
+        }
     }
 }

@@ -40,6 +40,7 @@ import com.bismarck.voleimanager.app.util.PositionAssigner
 import com.bismarck.voleimanager.app.util.RegeneratedSpectatorCode
 import com.bismarck.voleimanager.app.util.RemoteEloLogEntry
 import com.bismarck.voleimanager.app.util.RemoteHistoryEntry
+import com.bismarck.voleimanager.app.util.CloudGroupBackupInfo
 import com.bismarck.voleimanager.app.util.RemotePlayerSnapshot
 import com.bismarck.voleimanager.app.util.SubscriptionOffer
 import com.bismarck.voleimanager.app.util.TeamBalancer
@@ -66,6 +67,8 @@ const val DEFAULT_GROUP_NAME = "Geral"
 const val MAX_GROUP_NAME_LENGTH = 20
 const val MAX_PLAYER_NAME_LENGTH = 24
 const val MAX_EXPORT_FILE_NAME_LENGTH = 80
+/** Espera depois da última mudança antes de atualizar a cópia do grupo na nuvem. */
+private const val CLOUD_BACKUP_DEBOUNCE_MILLIS = 20_000L
 private const val AUTO_CLEAR_GAME_AFTER_LAST_MATCH_MS = 12L * 60L * 60L * 1000L
 private val REVIEW_REQUEST_MILESTONES = listOf(3, 10, 25)
 // Gatilho de fallback do pedido de avaliação (ver registerCompletedMatchForReviewFallback):
@@ -1301,6 +1304,171 @@ class VoleiViewModel(
         repository.saveGroupConfig(target.copy(activeAdminDeviceId = localDeviceId, activeAdminSince = now))
         if (_currentGroupConfig.value.groupName == groupName) {
             _currentGroupConfig.value = _currentGroupConfig.value.copy(activeAdminDeviceId = localDeviceId, activeAdminSince = now)
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Cópia completa na nuvem e "Restaurar grupos da nuvem"
+    // ---------------------------------------------------------------------------------------
+
+    /** Estado da janela "Restaurar grupos da nuvem" (`null` = fechada). */
+    data class CloudRestoreUiState(
+        val loading: Boolean = true,
+        val groups: List<CloudGroupBackupInfo> = emptyList(),
+        val failed: Boolean = false,
+        /** Grupo sendo restaurado agora (a janela fica travada até terminar). */
+        val restoringId: String? = null
+    )
+
+    private val _cloudRestore = MutableStateFlow<CloudRestoreUiState?>(null)
+    val cloudRestore: StateFlow<CloudRestoreUiState?> = _cloudRestore.asStateFlow()
+
+    /** Hash da última cópia enviada por grupo ([GroupConfig.publicId]), para não reenviar igual. */
+    private val uploadedCloudBackupHashes = mutableMapOf<String, Int>()
+
+    /**
+     * Mantém na nuvem uma cópia completa (o mesmo conteúdo do backup .vlz) de cada grupo
+     * próprio sincronizado, para restaurar em outro aparelho. Roda alguns segundos depois da
+     * última mudança em grupos, jogadores, histórico ou Elo, só com a conta conectada e só no
+     * aparelho que controla o grupo agora ([isThisDeviceTheActiveAdmin]).
+     */
+    @OptIn(kotlinx.coroutines.FlowPreview::class, ExperimentalCoroutinesApi::class)
+    private fun startCloudBackupUploader() = viewModelScope.launch(ioDispatcher) {
+        // Sem conta conectada não escuta o banco (nada a enviar).
+        auth.currentUser.map { it?.uid }.distinctUntilChanged()
+            .flatMapLatest { uid ->
+                if (uid == null) emptyFlow()
+                else combine(
+                    repository.allGroupConfigs,
+                    repository.allPlayers,
+                    repository.history,
+                    repository.eloLogs
+                ) { configs, _, _, _ -> configs }
+            }
+            .debounce(CLOUD_BACKUP_DEBOUNCE_MILLIS)
+            .collect { configs -> uploadCloudBackups(configs) }
+    }
+
+    init {
+        startCloudBackupUploader()
+    }
+
+    private suspend fun uploadCloudBackups(configs: List<GroupConfig>) {
+        configs.filter {
+            it.remoteRole == null && it.isCloudSynced && it.cloudGroupId != null &&
+                isThisDeviceTheActiveAdmin(it.activeAdminDeviceId)
+        }.forEach { config ->
+            try {
+                val backup = buildGroupBackup(config.groupName)
+                // A data da exportação muda a cada chamada: fica fora da comparação.
+                val hash = AppJson.encodeToString(BackupData.serializer(), backup.copy(date = "")).hashCode()
+                if (uploadedCloudBackupHashes[config.publicId] == hash) return@forEach
+                val json = AppJson.encodeToString(BackupData.serializer(), backup)
+                if (cloudSync.uploadGroupBackup(config.cloudGroupId!!, config.groupName, config.groupType, json)) {
+                    uploadedCloudBackupHashes[config.publicId] = hash
+                }
+            } catch (e: Exception) {
+                AppLog.e("CloudBackup", "Falha ao montar a cópia do grupo: ${e.message}")
+            }
+        }
+    }
+
+    /** Backup completo de [groupName], o mesmo conteúdo do arquivo .vlz exportado. */
+    private suspend fun buildGroupBackup(groupName: String): BackupData = BackupData(
+        date = AppDateTime.formatMatchDateTime(),
+        players = repository.getPlayersByGroupSync(groupName),
+        history = repository.getHistoryByGroupSync(groupName),
+        logs = repository.getEloLogsByGroupSync(groupName),
+        groupConfig = repository.getGroupConfig(groupName),
+        tournamentTeams = repository.getTournamentTeamsByGroupSync(groupName).takeIf { it.isNotEmpty() },
+        tournamentTeamMembers = repository.getTournamentTeamMembersByGroupSync(groupName).takeIf { it.isNotEmpty() },
+        tournamentMatches = repository.getTournamentMatchesByGroupSync(groupName).takeIf { it.isNotEmpty() },
+        groupLogs = repository.getGroupLogsByGroupSync(groupName).takeIf { it.isNotEmpty() }
+    )
+
+    /** Abre "Restaurar grupos da nuvem" e busca as cópias dos grupos da conta conectada. */
+    fun openCloudRestore() {
+        val uid = currentUser.value?.uid ?: return
+        _cloudRestore.value = CloudRestoreUiState()
+        viewModelScope.launch(ioDispatcher) {
+            val groups = cloudSync.listOwnedGroupBackups(uid)
+            _cloudRestore.update { it?.copy(loading = false, groups = groups.orEmpty(), failed = groups == null) }
+        }
+    }
+
+    fun dismissCloudRestore() {
+        if (_cloudRestore.value?.restoringId == null) _cloudRestore.value = null
+    }
+
+    /** Baixa a cópia de [info] e cria o grupo neste aparelho. */
+    fun restoreCloudGroup(info: CloudGroupBackupInfo) {
+        if (_cloudRestore.value?.restoringId != null) return
+        _cloudRestore.update { it?.copy(restoringId = info.cloudGroupId) }
+        viewModelScope.launch(ioDispatcher) {
+            val restoredName = try {
+                cloudSync.downloadGroupBackup(info.cloudGroupId)?.let { json ->
+                    restoreGroupFromBackup(AppJson.decodeFromString(BackupData.serializer(), json), info)
+                }
+            } catch (e: Exception) {
+                AppLog.e("CloudBackup", "Falha ao restaurar o grupo: ${e.message}")
+                telemetry.recordException(e)
+                null
+            }
+            if (restoredName != null) {
+                _cloudRestore.value = null
+                showMessage(strings.get(Res.string.cloud_restore_done, restoredName))
+            } else {
+                _cloudRestore.update { it?.copy(restoringId = null) }
+                showMessage(strings.get(Res.string.cloud_restore_failed))
+            }
+        }
+    }
+
+    /**
+     * Cria o grupo de [backup] neste aparelho com o mesmo [GroupConfig.publicId] do grupo na
+     * nuvem, para continuar sincronizando o mesmo grupo (mesmo código de espectador). Se já
+     * existir um grupo local com o mesmo nome, o restaurado ganha um sufixo, ex.: "Vôlei (2)".
+     * Com a sincronização ainda ligada na nuvem, este aparelho passa a controlar o grupo; senão,
+     * ele volta só como grupo local. Devolve o nome usado, ou `null` se não deu para restaurar.
+     */
+    private suspend fun restoreGroupFromBackup(backup: BackupData, info: CloudGroupBackupInfo): String? {
+        if (repository.getAllGroupConfigs().any { it.publicId == info.cloudGroupId }) return null
+        val backupConfig = backup.groupConfig ?: return null
+        val originalName = normalizeGroupName(backupConfig.groupName).ifBlank { normalizeGroupName(info.groupName) }
+        val name = uniqueGroupName(originalName, repository.getAllGroupNames().toSet())
+        val renamed = if (name == backupConfig.groupName) backup else backup.copy(
+            players = backup.players.map { it.copy(groupName = name) },
+            history = backup.history.map { it.copy(groupName = name) },
+            logs = backup.logs.map { it.copy(groupName = name) },
+            groupConfig = backupConfig.copy(groupName = name)
+        )
+        val prepared = prepareBackupForImport(renamed)
+        performImportWithDedup(prepared.players, prepared.history, prepared.logs, emptySet())
+        val playerIdMap = prepared.rawPlayers.zip(prepared.players).associate { (old, new) -> old.id to new.id }
+        importTournamentData(renamed, playerIdMap, name)
+        val config = (prepared.groupConfig ?: backupConfig).copy(
+            groupName = name,
+            publicId = info.cloudGroupId,
+            remoteRole = null,
+            isCloudSynced = info.isActive,
+            cloudGroupId = if (info.isActive) info.cloudGroupId else null,
+            tournamentParticipantIds = backupConfig.participantIdSet.map { playerIdMap[it] ?: it }.sorted().joinToString(","),
+            tournamentCaptainIds = backupConfig.captainIdSet.map { playerIdMap[it] ?: it }.sorted().joinToString(",")
+        )
+        finalizeGroupImport(config, name)
+        if (info.isActive) transferAdminSession(name).join()
+        return name
+    }
+
+    /** [base], ou "[base] (2)", "(3)"... se o nome já existir (respeitando o tamanho máximo). */
+    private fun uniqueGroupName(base: String, existing: Set<String>): String {
+        if (base !in existing) return base
+        var n = 2
+        while (true) {
+            val suffix = " ($n)"
+            val candidate = base.take(MAX_GROUP_NAME_LENGTH - suffix.length).trimEnd() + suffix
+            if (candidate !in existing) return candidate
+            n++
         }
     }
 
@@ -5434,77 +5602,12 @@ class VoleiViewModel(
                     val backup = AppJson.decodeFromString(BackupData.serializer(), json)
 
                     if (backup != null) {
-                        val rawSafePlayers = backup.players.map { p ->
-                            p.copy(
-                                id = if (p.id > 0) p.id else 0,
-                                name = normalizePersonName(p.name).ifBlank { "Desconhecido" },
-                                // Must match the group's own name length limit (MAX_GROUP_NAME_LENGTH):
-                                // older backups could carry a longer groupName than the app currently
-                                // allows when renaming, which made the rename dialog silently reject
-                                // every keystroke until the name was saved once and got truncated.
-                                groupName = normalizeGroupName(p.groupName),
-                                // Backups antigos (anteriores ao publicId) não têm esse campo no
-                                // JSON e backups gerados pelo Gson podem tê-lo vazio: garante um
-                                // UUID válido para a constraint NOT NULL/UNIQUE da coluna.
-                                publicId = p.publicId.ifBlank { Uuid.random().toString() }
-                            )
-                        }
-                        val safeGroupConfig = backup.groupConfig?.let { gc ->
-                            gc.copy(
-                                groupName = normalizeGroupName(gc.groupName),
-                                publicId = gc.publicId.ifBlank { Uuid.random().toString() }
-                            )
-                        }
-
-                        val rawSafeHistory = backup.history.map { h ->
-                            val teamASnapshot = normalizeTeamSnapshotWithIds(
-                                rawNames = h.teamA,
-                                rawIds = h.teamAIds,
-                                normalizeName = ::normalizePersonName
-                            )
-                            val teamBSnapshot = normalizeTeamSnapshotWithIds(
-                                rawNames = h.teamB,
-                                rawIds = h.teamBIds,
-                                normalizeName = ::normalizePersonName
-                            )
-                            h.copy(
-                                id = 0,
-                                date = h.date.take(20),
-                                teamA = teamASnapshot.names,
-                                teamB = teamBSnapshot.names,
-                                teamAIds = teamASnapshot.ids,
-                                teamBIds = teamBSnapshot.ids,
-                                winner = h.winner.take(50),
-                                groupName = normalizeGroupName(h.groupName)
-                            )
-                        }
-
-                        val rawSafeLogs = deriveMissingWonFromHistory(
-                            logs = backup.logs.map { l ->
-                                l.copy(
-                                    id = 0,
-                                    playerNameSnapshot = normalizePersonName(l.playerNameSnapshot)
-                                        .ifBlank { "Desconhecido" },
-                                    date = l.date.take(20),
-                                    groupName = normalizeGroupName(l.groupName)
-                                )
-                            },
-                            history = rawSafeHistory
-                        )
-
-
-                        // Ids/publicIds do backup podem colidir com jogadores já existentes no
-                        // dispositivo (de outro grupo ou de um import parcial anterior). Como o
-                        // insert usa IGNORE em conflito, isso descartaria o jogador em silêncio.
-                        val existingPlayerIds = repository.getAllPlayerIds().toSet()
-                        val existingPlayerPublicIds = repository.getAllPlayerPublicIds().toSet()
-                        val (safePlayers, safeHistory, safeLogs) = remapCollidingPlayerIdentities(
-                            players = rawSafePlayers,
-                            history = rawSafeHistory,
-                            logs = rawSafeLogs,
-                            existingIds = existingPlayerIds,
-                            existingPublicIds = existingPlayerPublicIds
-                        )
+                        val prepared = prepareBackupForImport(backup)
+                        val rawSafePlayers = prepared.rawPlayers
+                        val safeGroupConfig = prepared.groupConfig
+                        val safePlayers = prepared.players
+                        val safeHistory = prepared.history
+                        val safeLogs = prepared.logs
 
                         val importedGroups = (safePlayers.map { it.groupName } +
                             safeHistory.map { it.groupName } +
@@ -5728,6 +5831,92 @@ class VoleiViewModel(
                 telemetry.recordException(e)
             }
         }
+    }
+
+    /** Backup já normalizado e com ids de jogador sem colisão com este aparelho. [rawPlayers]
+     *  são os jogadores antes do remapeamento (mesma ordem de [players]), para mapear ids. */
+    private data class PreparedBackup(
+        val rawPlayers: List<Player>,
+        val players: List<Player>,
+        val history: List<MatchHistory>,
+        val logs: List<PlayerEloLog>,
+        val groupConfig: GroupConfig?
+    )
+
+    /** Normaliza um backup (.vlz ou cópia da nuvem) para importar: nomes, ids e publicIds. */
+    private suspend fun prepareBackupForImport(backup: BackupData): PreparedBackup {
+        val rawSafePlayers = backup.players.map { p ->
+            p.copy(
+                id = if (p.id > 0) p.id else 0,
+                name = normalizePersonName(p.name).ifBlank { "Desconhecido" },
+                // Must match the group's own name length limit (MAX_GROUP_NAME_LENGTH):
+                // older backups could carry a longer groupName than the app currently
+                // allows when renaming, which made the rename dialog silently reject
+                // every keystroke until the name was saved once and got truncated.
+                groupName = normalizeGroupName(p.groupName),
+                // Backups antigos (anteriores ao publicId) não têm esse campo no
+                // JSON e backups gerados pelo Gson podem tê-lo vazio: garante um
+                // UUID válido para a constraint NOT NULL/UNIQUE da coluna.
+                publicId = p.publicId.ifBlank { Uuid.random().toString() }
+            )
+        }
+        val safeGroupConfig = backup.groupConfig?.let { gc ->
+            gc.copy(
+                groupName = normalizeGroupName(gc.groupName),
+                publicId = gc.publicId.ifBlank { Uuid.random().toString() }
+            )
+        }
+
+        val rawSafeHistory = backup.history.map { h ->
+            val teamASnapshot = normalizeTeamSnapshotWithIds(
+                rawNames = h.teamA,
+                rawIds = h.teamAIds,
+                normalizeName = ::normalizePersonName
+            )
+            val teamBSnapshot = normalizeTeamSnapshotWithIds(
+                rawNames = h.teamB,
+                rawIds = h.teamBIds,
+                normalizeName = ::normalizePersonName
+            )
+            h.copy(
+                id = 0,
+                date = h.date.take(20),
+                teamA = teamASnapshot.names,
+                teamB = teamBSnapshot.names,
+                teamAIds = teamASnapshot.ids,
+                teamBIds = teamBSnapshot.ids,
+                winner = h.winner.take(50),
+                groupName = normalizeGroupName(h.groupName)
+            )
+        }
+
+        val rawSafeLogs = deriveMissingWonFromHistory(
+            logs = backup.logs.map { l ->
+                l.copy(
+                    id = 0,
+                    playerNameSnapshot = normalizePersonName(l.playerNameSnapshot)
+                        .ifBlank { "Desconhecido" },
+                    date = l.date.take(20),
+                    groupName = normalizeGroupName(l.groupName)
+                )
+            },
+            history = rawSafeHistory
+        )
+
+
+        // Ids/publicIds do backup podem colidir com jogadores já existentes no
+        // dispositivo (de outro grupo ou de um import parcial anterior). Como o
+        // insert usa IGNORE em conflito, isso descartaria o jogador em silêncio.
+        val existingPlayerIds = repository.getAllPlayerIds().toSet()
+        val existingPlayerPublicIds = repository.getAllPlayerPublicIds().toSet()
+        val (safePlayers, safeHistory, safeLogs) = remapCollidingPlayerIdentities(
+            players = rawSafePlayers,
+            history = rawSafeHistory,
+            logs = rawSafeLogs,
+            existingIds = existingPlayerIds,
+            existingPublicIds = existingPlayerPublicIds
+        )
+        return PreparedBackup(rawSafePlayers, safePlayers, safeHistory, safeLogs, safeGroupConfig)
     }
 
     fun confirmMergeImport(renameDuplicates: Boolean = false) {

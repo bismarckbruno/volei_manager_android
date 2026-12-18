@@ -4,6 +4,7 @@ import com.bismarck.voleimanager.app.ui.platform.*
 
 import com.bismarck.voleimanager.app.platform.AppStrings
 import com.bismarck.voleimanager.app.resources.*
+import com.bismarck.voleimanager.app.util.AppDateTime
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.AlertDialog
@@ -572,6 +574,9 @@ private fun OrganizerAssistantCloudScreen(viewModel: VoleiViewModel, persona: Pr
             }
         }
 
+        // ========== RESTAURAR GRUPOS DA NUVEM ==========
+        CloudRestoreSection(viewModel = viewModel)
+
         // ========== ASSINATURA E PLANOS ==========
         // Abaixo dos grupos sincronizados e recolhida por padrão para quem já é premium (ver
         // PremiumPlansSection/collapsible): uma vez assinante, o foco do Administrador passa a
@@ -591,6 +596,108 @@ private fun OrganizerAssistantCloudScreen(viewModel: VoleiViewModel, persona: Pr
 
         Spacer(Modifier.height(8.dp))
     }
+}
+
+/**
+ * "Restaurar grupos da nuvem": traz de volta, num aparelho novo, os grupos que o dono deixou
+ * sincronizados (cópia completa guardada por [VoleiViewModel] a cada mudança).
+ */
+@Composable
+private fun CloudRestoreSection(viewModel: VoleiViewModel) {
+    val user by viewModel.currentUser.collectAsState()
+    SectionCard {
+        Text(
+            stringResource(Res.string.cloud_restore_title),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            stringResource(if (user == null) Res.string.cloud_restore_login_required else Res.string.cloud_restore_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = { viewModel.openCloudRestore() },
+            enabled = user != null,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Outlined.CloudDownload, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(Res.string.cloud_restore_button))
+        }
+    }
+    val restore by viewModel.cloudRestore.collectAsState()
+    restore?.let { CloudRestoreDialog(viewModel, it) }
+}
+
+@Composable
+private fun CloudRestoreDialog(viewModel: VoleiViewModel, state: VoleiViewModel.CloudRestoreUiState) {
+    val localPublicIds = viewModel.allGroupConfigs.collectAsState().value.map { it.publicId }.toSet()
+    val busy = state.restoringId != null
+    AlertDialog(
+        onDismissRequest = { viewModel.dismissCloudRestore() },
+        title = { Text(stringResource(Res.string.cloud_restore_title)) },
+        text = {
+            when {
+                state.loading -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                state.failed -> Text(stringResource(Res.string.cloud_restore_load_failed))
+                state.groups.isEmpty() -> Text(stringResource(Res.string.cloud_restore_empty))
+                else -> Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    state.groups.forEach { group ->
+                        val alreadyHere = group.cloudGroupId in localPublicIds
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(group.groupName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    stringResource(Res.string.cloud_restore_updated, AppDateTime.formatMatchDateTime(group.updatedAt)),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                val note = when {
+                                    alreadyHere -> Res.string.cloud_restore_already_here
+                                    !group.isActive -> Res.string.cloud_restore_not_synced
+                                    else -> null
+                                }
+                                if (note != null) {
+                                    Text(
+                                        stringResource(note),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            if (state.restoringId == group.cloudGroupId) {
+                                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                            } else if (!alreadyHere) {
+                                TextButton(onClick = { viewModel.restoreCloudGroup(group) }, enabled = !busy) {
+                                    Text(stringResource(Res.string.cloud_restore_action))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (state.failed) {
+                TextButton(onClick = { viewModel.openCloudRestore() }) {
+                    Text(stringResource(Res.string.cloud_restore_retry))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { viewModel.dismissCloudRestore() }, enabled = !busy) {
+                Text(stringResource(Res.string.close))
+            }
+        }
+    )
 }
 
 /**

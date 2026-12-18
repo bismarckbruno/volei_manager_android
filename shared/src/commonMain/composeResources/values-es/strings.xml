@@ -948,4 +948,17 @@
     <string name="premium_lifetime_owned">Eres apoyador vitalicio</string>
     <string name="premium_lifetime_status_active">Apoyador vitalicio — 1 grupo en la nube</string>
     <string name="premium_lifetime_cancel_subscription_hint">Ya tienes una suscripción. Si compras el vitalicio, cancela la suscripción en Play Store para no pagar dos veces.</string>
+    <string name="cloud_restore_title">Restaurar grupos de la nube</string>
+    <string name="cloud_restore_hint">¿Cambiaste de teléfono o reinstalaste la app? Recupera los grupos que sincronizaste, con jugadores, historial, Elo y torneos. La copia se guarda sola mientras el grupo está sincronizado.</string>
+    <string name="cloud_restore_button">Restaurar grupos</string>
+    <string name="cloud_restore_login_required">Inicia sesión en tu cuenta para restaurar tus grupos.</string>
+    <string name="cloud_restore_empty">No se encontró ninguna copia en esta cuenta. La copia se guarda sola mientras el grupo está sincronizado.</string>
+    <string name="cloud_restore_load_failed">No se pudieron cargar tus grupos. Revisa la conexión e inténtalo de nuevo.</string>
+    <string name="cloud_restore_updated">Copia del %1$s</string>
+    <string name="cloud_restore_already_here">Ya está en este teléfono</string>
+    <string name="cloud_restore_not_synced">Vuelve como grupo local (sincronización desactivada)</string>
+    <string name="cloud_restore_action">Restaurar</string>
+    <string name="cloud_restore_retry">Reintentar</string>
+    <string name="cloud_restore_done">Grupo "%1$s" restaurado.</string>
+    <string name="cloud_restore_failed">No se pudo restaurar el grupo. Inténtalo de nuevo.</string>
 </resources>

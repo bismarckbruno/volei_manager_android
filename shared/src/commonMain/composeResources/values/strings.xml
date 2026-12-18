@@ -948,4 +948,17 @@
     <string name="premium_lifetime_owned">You are a lifetime supporter</string>
     <string name="premium_lifetime_status_active">Lifetime supporter — 1 cloud group</string>
     <string name="premium_lifetime_cancel_subscription_hint">You already have a subscription. If you buy lifetime, cancel the subscription in the Play Store so you do not pay twice.</string>
+    <string name="cloud_restore_title">Restore groups from the cloud</string>
+    <string name="cloud_restore_hint">New phone or reinstalled the app? Bring back the groups you synced, with players, history, Elo and tournaments. The copy is saved automatically while the group is synced.</string>
+    <string name="cloud_restore_button">Restore groups</string>
+    <string name="cloud_restore_login_required">Sign in to your account to restore your groups.</string>
+    <string name="cloud_restore_empty">No copy found in this account. A copy is saved automatically while a group is synced.</string>
+    <string name="cloud_restore_load_failed">Could not load your groups. Check your connection and try again.</string>
+    <string name="cloud_restore_updated">Copy from %1$s</string>
+    <string name="cloud_restore_already_here">Already on this phone</string>
+    <string name="cloud_restore_not_synced">Comes back as a local group (sync is off)</string>
+    <string name="cloud_restore_action">Restore</string>
+    <string name="cloud_restore_retry">Try again</string>
+    <string name="cloud_restore_done">Group "%1$s" restored.</string>
+    <string name="cloud_restore_failed">Could not restore the group. Try again.</string>
 </resources>

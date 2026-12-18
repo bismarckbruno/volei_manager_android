@@ -612,3 +612,42 @@ data class RemoteTournamentRequest(
         )
     }
 }
+
+/**
+ * Uma cópia completa de grupo guardada na nuvem pelo dono (`cloudGroups/{id}/backup`), listada
+ * em "Restaurar grupos da nuvem". [isActive] = o grupo ainda está com a sincronização ligada
+ * (`cloudGroups/{id}.isActive`); se não estiver, ele volta só como grupo local.
+ */
+data class CloudGroupBackupInfo(
+    val cloudGroupId: String,
+    val groupName: String,
+    val groupType: String?,
+    val updatedAt: Long,
+    val isActive: Boolean
+)
+
+/** Tamanho de cada pedaço da cópia na nuvem: até 3 bytes por caractere em UTF-8, então
+ *  300 mil caracteres ficam abaixo do limite de 1 MiB por documento do Firestore. */
+const val CLOUD_BACKUP_CHUNK_CHARS = 300_000
+
+/** Máximo de pedaços por cópia (todos vão num único lote, limitado a cerca de 10 MiB). */
+const val CLOUD_BACKUP_MAX_CHUNKS = 10
+
+/**
+ * Divide o JSON da cópia em pedaços de até [size] caracteres sem separar um par surrogate
+ * (ex.: emoji no nome de um jogador): metade de um par não é UTF-8 válido e o Firestore
+ * recusaria o documento. Juntar os pedaços na ordem devolve o texto original.
+ */
+fun splitCloudBackup(json: String, size: Int = CLOUD_BACKUP_CHUNK_CHARS): List<String> {
+    require(size >= 2)
+    if (json.isEmpty()) return listOf("")
+    val chunks = mutableListOf<String>()
+    var start = 0
+    while (start < json.length) {
+        var end = minOf(start + size, json.length)
+        if (end < json.length && json[end - 1].isHighSurrogate()) end--
+        chunks += json.substring(start, end)
+        start = end
+    }
+    return chunks
+}

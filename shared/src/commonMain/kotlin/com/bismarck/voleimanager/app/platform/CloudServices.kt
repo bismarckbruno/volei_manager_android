@@ -3,6 +3,7 @@ package com.bismarck.voleimanager.app.platform
 import com.bismarck.voleimanager.app.util.AcknowledgedPurchase
 import com.bismarck.voleimanager.app.util.AppAuthUser
 import com.bismarck.voleimanager.app.util.AppDateTime
+import com.bismarck.voleimanager.app.util.CloudGroupBackupInfo
 import com.bismarck.voleimanager.app.util.GeneratedJoinCode
 import com.bismarck.voleimanager.app.util.GroupVisibility
 import com.bismarck.voleimanager.app.util.JoinRole
@@ -95,6 +96,14 @@ interface CloudSyncService {
     /** Campeonatos: pedido de um Auxiliar em `liveState/tournamentRequest` (só o organizador aplica). */
     fun pushTournamentRequest(cloudGroupId: String, request: RemoteTournamentRequest)
     fun observeTournamentRequest(cloudGroupId: String): Flow<RemoteTournamentRequest?>
+
+    /** Guarda a cópia completa do grupo ([json] = backup .vlz) em `cloudGroups/{id}/backup`,
+     *  substituindo a anterior. `false` se não conseguiu (sem rede, cópia grande demais etc.). */
+    suspend fun uploadGroupBackup(cloudGroupId: String, groupName: String, groupType: String, json: String): Boolean
+    /** Grupos de [ownerUid] que têm cópia na nuvem; `null` se a consulta falhou. */
+    suspend fun listOwnedGroupBackups(ownerUid: String): List<CloudGroupBackupInfo>?
+    /** Baixa a cópia completa do grupo (o JSON do backup); `null` se faltar algum pedaço. */
+    suspend fun downloadGroupBackup(cloudGroupId: String): String?
 }
 
 private const val UNAVAILABLE = "Recurso indisponível nesta plataforma."
@@ -162,4 +171,7 @@ object UnavailableCloudSyncService : CloudSyncService {
     override fun observeTournamentState(cloudGroupId: String): Flow<RemoteTournamentState?> = flowOf(null)
     override fun pushTournamentRequest(cloudGroupId: String, request: RemoteTournamentRequest) {}
     override fun observeTournamentRequest(cloudGroupId: String): Flow<RemoteTournamentRequest?> = flowOf(null)
+    override suspend fun uploadGroupBackup(cloudGroupId: String, groupName: String, groupType: String, json: String): Boolean = false
+    override suspend fun listOwnedGroupBackups(ownerUid: String): List<CloudGroupBackupInfo>? = null
+    override suspend fun downloadGroupBackup(cloudGroupId: String): String? = null
 }
