@@ -1,6 +1,6 @@
 # Terms of Use
 
-**Last updated:** September 2026
+**Last updated:** December 2026
 
 By using **Volley Manager**, you agree to the following terms and conditions.
 
@@ -25,6 +25,14 @@ Signing in, subscribing to premium cloud sync, or sharing/joining a group as a l
 ### 5. Subscriptions and Payments
 Premium subscriptions (monthly and annual plans) are purchased through **Google Play Billing** and are subject to Google Play's terms and refund policies. Displayed prices may vary by country/region and taxes. Subscriptions renew automatically until you cancel them from the Google Play Store's subscriptions page; canceling stops future charges but does not, by itself, delete your account or cloud data (see the Privacy Policy for data deletion). The developer does not process or store your payment information — this is handled entirely by Google.
 
+**Free plan.** Without Premium, you can have up to 3 Recreational or Fixed Positions groups of your own and 1 tournament of your own in progress. Finished tournaments and groups you only follow with a code do not count. The limit applies only when creating a new group; groups you already had are not affected.
+
+**Free trial.** When a subscription is offered with a free trial, Google Play shows its length and the price that follows before you confirm. If you do not cancel before the trial ends, the subscription starts and Google Play charges that price. Eligibility for a trial is determined by Google Play.
+
+**Lifetime supporter.** This is a one-time purchase, not a subscription: it does not renew. It unlocks all Premium features and cloud sync for 1 group. "Lifetime" means for as long as the app and its cloud services remain available. It does not cancel a subscription you already have; to stop being charged for one, cancel it in Google Play. A promotional code for this product grants the same access as the purchase.
+
+**When Premium ends.** If your subscription ends, or a purchase is refunded or revoked, Premium features stop. You then have 14 days to renew before the groups beyond the free plan become read-only. You choose which groups stay active, and the history and backup export of the others remain available. Your groups on the device are not deleted. Cloud groups beyond what your plan covers stop being shared with spectators, but their data is kept until you delete the group or your account.
+
 ### 6. Disclaimer of Warranties
 The app is provided **"as is"**, without warranties of any kind, express or implied. The developer is not responsible for:
 * Data loss caused by device failures, storage issues, or user actions;
@@ -39,7 +47,7 @@ The source code, design, and content of **Volley Manager** are protected by copy
 Because the base app stores data locally, regular use of the **export/backup** feature (JSON/XLSX) is recommended. The developer does not have automatic access to your local data and is not responsible for recovering unsaved, deleted, or lost information outside the app's documented backup mechanisms or premium cloud sync.
 
 ### 9. Availability
-The app may be updated, modified, or discontinued at any time without prior notice. Features, including telemetry, premium sync, live spectator sharing, and subscription plans, may be introduced, changed, or removed in future versions.
+The app may be updated, modified, or discontinued at any time without prior notice. Features, including telemetry, premium sync, live spectator sharing, and Premium plans and purchases, may be introduced, changed, or removed in future versions.
 
 ### 10. Changes to These Terms
 These terms may be updated in future versions of the app. Continued use of **Volley Manager** after changes means you accept the updated terms.

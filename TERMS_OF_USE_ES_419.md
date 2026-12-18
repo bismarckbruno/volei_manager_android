@@ -1,6 +1,6 @@
 # Términos de Uso
 
-**Última actualización:** Septiembre de 2026
+**Última actualización:** Diciembre de 2026
 
 Al usar **Voleicito**, usted acepta los siguientes términos y condiciones.
 
@@ -25,6 +25,14 @@ Iniciar sesión, suscribirse a la sincronización premium en la nube, o comparti
 ### 5. Suscripciones y Pagos
 Las suscripciones Premium (planes mensual y anual) se compran mediante **Google Play Billing** y están sujetas a los términos y políticas de reembolso de Google Play. Los precios mostrados pueden variar según el país/región e impuestos. Las suscripciones se renuevan automáticamente hasta que usted las cancele desde la página de suscripciones de Google Play Store; cancelar detiene los cobros futuros, pero por sí solo no elimina su cuenta ni sus datos en la nube (consulte la Política de Privacidad para la eliminación de datos). El desarrollador no procesa ni almacena su información de pago; esto lo gestiona enteramente Google.
 
+**Plan gratuito.** Sin Premium, puede tener hasta 3 grupos propios de tipo Recreativo o Posiciones Fijas y 1 torneo propio en curso. Los torneos finalizados y los grupos que solo sigue con un código no cuentan. El límite se aplica únicamente al crear un grupo nuevo; los grupos que ya tenía no se ven afectados.
+
+**Prueba gratis.** Cuando una suscripción se ofrece con prueba gratis, Google Play muestra su duración y el precio posterior antes de que usted confirme. Si no la cancela antes de que termine la prueba, la suscripción comienza y Google Play cobra ese precio. Google Play determina si usted puede acceder a la prueba.
+
+**Apoyador vitalicio.** Es una compra única, no una suscripción: no se renueva. Desbloquea todas las funciones Premium y la sincronización en la nube de 1 grupo. "Vitalicio" significa mientras la app y sus servicios en la nube estén disponibles. La compra no cancela una suscripción que usted ya tenga; para que deje de cobrarse, cancélela en Google Play. Un código promocional de este producto otorga el mismo acceso que la compra.
+
+**Cuando termina Premium.** Si su suscripción termina, o si una compra es reembolsada o revocada, las funciones Premium dejan de estar disponibles. Tendrá entonces 14 días para renovar antes de que los grupos que superen el plan gratuito queden en modo de solo lectura. Usted elige cuáles siguen activos, y el historial y la exportación de copias de seguridad de los demás siguen disponibles. Sus grupos en el dispositivo no se eliminan. Los grupos en la nube que superen lo que cubre su plan dejan de compartirse con los espectadores, pero sus datos se conservan hasta que usted elimine el grupo o su cuenta.
+
 ### 6. Exención de Garantías
 La aplicación se proporciona **"tal cual" (as is)**, sin garantías de ningún tipo, expresas o implícitas. El desarrollador no se responsabiliza por:
 * Pérdida de datos causada por fallos del dispositivo, problemas de almacenamiento o acciones del usuario;
@@ -39,7 +47,7 @@ El código fuente, diseño y contenido de **Voleicito** están protegidos por de
 Como la base de la app almacena datos localmente, se recomienda usar con regularidad la función de **exportación/copia de seguridad** (JSON/XLSX). El desarrollador no tiene acceso automático a sus datos locales y no se responsabiliza por la recuperación de información no guardada, eliminada o perdida fuera de los mecanismos de respaldo documentados o de la sincronización premium en la nube.
 
 ### 9. Disponibilidad
-La aplicación puede actualizarse, modificarse o descontinuarse en cualquier momento, sin previo aviso. Las funciones, incluidas la telemetría, la sincronización premium, la transmisión en vivo para espectadores y los planes de suscripción, pueden introducirse, cambiarse o retirarse en versiones futuras.
+La aplicación puede actualizarse, modificarse o descontinuarse en cualquier momento, sin previo aviso. Las funciones, incluidas la telemetría, la sincronización premium, la transmisión en vivo para espectadores y los planes y compras de Premium, pueden introducirse, cambiarse o retirarse en versiones futuras.
 
 ### 10. Cambios en los Términos
 Estos términos pueden actualizarse en futuras versiones de la aplicación. El uso continuado de **Voleicito** tras cualquier cambio implica la aceptación de los términos actualizados.
