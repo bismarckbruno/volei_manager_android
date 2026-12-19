@@ -48,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -2415,13 +2416,24 @@ fun EditProfileDialog(
 @Composable
 fun DeleteAccountConfirmDialog(
     inProgress: Boolean,
+    localGroupCount: Int = 0,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.delete_account_title)) },
-        text = { Text(stringResource(Res.string.delete_account_warning)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(Res.string.delete_account_warning))
+                if (localGroupCount > 0) {
+                    Text(
+                        pluralStringResource(Res.plurals.account_local_groups_deleted, localGroupCount, localGroupCount),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        },
         confirmButton = {
             Button(
                 onClick = onConfirm,
@@ -2437,13 +2449,27 @@ fun DeleteAccountConfirmDialog(
  *  no menu do avatar. */
 @Composable
 fun LogoutConfirmDialog(
+    localGroupCount: Int = 0,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.logout_confirm_title)) },
-        text = { Text(stringResource(Res.string.logout_confirm_text)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(Res.string.logout_confirm_text))
+                if (localGroupCount > 0) {
+                    // Sair tira a conta do celular junto com os grupos dela (decisão de produto):
+                    // o aviso precisa ser claro, e lembra que a nuvem continua guardando os
+                    // grupos sincronizados.
+                    Text(
+                        pluralStringResource(Res.plurals.account_local_groups_deleted, localGroupCount, localGroupCount),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        },
         confirmButton = {
             Button(onClick = onConfirm) { Text(stringResource(Res.string.logout)) }
         },

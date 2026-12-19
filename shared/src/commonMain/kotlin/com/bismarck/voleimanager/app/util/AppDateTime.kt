@@ -35,6 +35,9 @@ object AppDateTime {
 
     fun nowMillis(): Long = Clock.System.now().toEpochMilliseconds()
 
+    /** Instante ISO-8601 (ex.: `2027-01-31T12:00:00.000Z`) em milissegundos, ou `null` se inválido. */
+    fun isoInstantToMillis(iso: String): Long? = runCatching { Instant.parse(iso).toEpochMilliseconds() }.getOrNull()
+
     private fun toLocal(millis: Long): LocalDateTime =
         Instant.fromEpochMilliseconds(millis).toLocalDateTime(timeZone)
 

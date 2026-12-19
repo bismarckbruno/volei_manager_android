@@ -961,4 +961,11 @@
     <string name="cloud_restore_retry">Try again</string>
     <string name="cloud_restore_done">Group "%1$s" restored.</string>
     <string name="cloud_restore_failed">Could not restore the group. Try again.</string>
+    <string name="group_name_used_by_other_account">Another account signed in on this phone already has a group with this name. Choose a different name.</string>
+    <string name="account_switch_section">Switch account</string>
+    <string name="account_add">Add another account</string>
+    <plurals name="account_local_groups_deleted">
+        <item quantity="one">One group of this account will be deleted from this phone. What is in the cloud stays there: synced groups can be restored later.</item>
+        <item quantity="other">%1$d groups of this account will be deleted from this phone. What is in the cloud stays there: synced groups can be restored later.</item>
+    </plurals>
 </resources>

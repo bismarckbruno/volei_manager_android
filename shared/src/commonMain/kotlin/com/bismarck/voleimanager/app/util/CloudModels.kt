@@ -28,7 +28,29 @@ data class AppAuthUser(
      *  quer acompanhar um grupo por código, sem cadastro). Não conta como "logado de verdade" para
      *  fins de menu/UI — ver uso em `VoleiManagerApp.AccountMenu` — porque não tem e-mail/perfil
      *  editável e pode ser substituída a qualquer momento por um login/cadastro real. */
-    val isAnonymous: Boolean
+    val isAnonymous: Boolean,
+    /** Assinatura da conta (`users/{uid}.activeEntitlement`, gravada só pelo backend): tier
+     *  ("SINGLE"/"MULTI") e fim do período em ISO-8601. Deixa o Premium seguir a conta do app em
+     *  qualquer celular, não só no aparelho cuja conta Google Play fez a compra. */
+    val entitlementTier: String? = null,
+    val entitlementExpiresAt: String? = null,
+    /** Vitalício da conta (`users/{uid}.lifetimeEntitlement` sem `revokedAt`). */
+    val lifetimeActive: Boolean = false
+) {
+    /** Usuário "de verdade" (não a sessão anônima de Espectador): é por ele que os grupos do
+     *  aparelho são separados por conta. */
+    val accountUid: String? get() = uid.takeUnless { isAnonymous }
+}
+
+/** Uma conta do app logada neste celular, para trocar de conta sem digitar a senha de novo.
+ *  [id] identifica a sessão salva (não é o uid). */
+data class SavedAccount(
+    val id: String,
+    val uid: String,
+    val email: String?,
+    val name: String,
+    val photoBase64: String?,
+    val isActive: Boolean
 )
 
 /**

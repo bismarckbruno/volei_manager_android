@@ -73,13 +73,13 @@ class Migration16To17Test {
                 AppDatabase.MIGRATION_18_19,
                 AppDatabase.MIGRATION_19_20,
                 AppDatabase.MIGRATION_20_21,
-                AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23
+                AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24
             )
             .build()
 
         try {
             val migratedDb = room.openHelper.writableDatabase
-            assertEquals(23, migratedDb.version)
+            assertEquals(24, migratedDb.version)
 
             migratedDb.query("SELECT matchHistoryId FROM elo_logs WHERE groupName = 'Grupo'").use { cursor ->
                 assertTrue(cursor.moveToFirst())

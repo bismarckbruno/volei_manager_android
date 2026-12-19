@@ -78,7 +78,7 @@ object CloudSyncManager : com.bismarck.voleimanager.app.platform.CloudSyncServic
     private fun firestoreOrNull(): FirebaseFirestore? {
         if (isRunningInUnitTest) return null
         return try {
-            Firebase.firestore
+            FirebaseAccounts.firestore()
         } catch (e: Exception) {
             Log.d(TAG, "Firestore indisponível: ${e.message}")
             null

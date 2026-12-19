@@ -41,6 +41,7 @@ import com.bismarck.voleimanager.app.util.RegeneratedSpectatorCode
 import com.bismarck.voleimanager.app.util.RemoteEloLogEntry
 import com.bismarck.voleimanager.app.util.RemoteHistoryEntry
 import com.bismarck.voleimanager.app.util.CloudGroupBackupInfo
+import com.bismarck.voleimanager.app.util.SavedAccount
 import com.bismarck.voleimanager.app.util.RemotePlayerSnapshot
 import com.bismarck.voleimanager.app.util.SubscriptionOffer
 import com.bismarck.voleimanager.app.util.TeamBalancer
@@ -61,6 +62,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import com.bismarck.voleimanager.app.data.model.BalancingMode
 
 const val DEFAULT_GROUP_NAME = "Geral"
@@ -69,6 +71,8 @@ const val MAX_PLAYER_NAME_LENGTH = 24
 const val MAX_EXPORT_FILE_NAME_LENGTH = 80
 /** Espera depois da última mudança antes de atualizar a cópia do grupo na nuvem. */
 private const val CLOUD_BACKUP_DEBOUNCE_MILLIS = 20_000L
+/** Quanto a abertura espera a conta logada antes de mostrar os grupos (ver `applyAccountScope`). */
+private const val ACCOUNT_SCOPE_WAIT_MILLIS = 3_000L
 private const val AUTO_CLEAR_GAME_AFTER_LAST_MATCH_MS = 12L * 60L * 60L * 1000L
 private val REVIEW_REQUEST_MILESTONES = listOf(3, 10, 25)
 // Gatilho de fallback do pedido de avaliação (ver registerCompletedMatchForReviewFallback):
@@ -483,6 +487,20 @@ fun resolveReturningPlayers(
 /** Valor de `plan_tier` na telemetria do funil para a compra vitalícia. */
 private const val LIFETIME_PLAN_TIER = "LIFETIME"
 
+/**
+ * Plano guardado na conta do app ([AppAuthUser] lido de `users/{uid}`): o maior entre a
+ * assinatura ainda no período e o vitalício (equivale ao SINGLE). A sessão anônima não tem plano.
+ */
+internal fun accountPlanTierOf(user: AppAuthUser?, nowMillis: Long): CloudPlanTier {
+    if (user == null || user.isAnonymous) return CloudPlanTier.NONE
+    val expiresAt = user.entitlementExpiresAt?.let { AppDateTime.isoInstantToMillis(it) }
+    val subscription = if (expiresAt != null && expiresAt > nowMillis) {
+        CloudPlanTier.entries.firstOrNull { it.name == user.entitlementTier } ?: CloudPlanTier.NONE
+    } else CloudPlanTier.NONE
+    val lifetime = if (user.lifetimeActive) CloudPlanTier.SINGLE else CloudPlanTier.NONE
+    return maxOf(subscription, lifetime)
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class VoleiViewModel(
     private val repository: VoleiRepository,
@@ -864,9 +882,16 @@ class VoleiViewModel(
      * `users/{uid}.activeEntitlement` do Firestore, que é a fonte de verdade definitiva (única
      * capaz de refletir cancelamento, reembolso ou expiração sem o app precisar estar aberto).
      */
-    private val _realPremiumEntitlement: StateFlow<Boolean> = billing.activeProductIds
-        .map { it.isNotEmpty() }
-        .stateIn(viewModelScope, screenDataSharing, false)
+    /** Plano da conta do app logada (assinatura ou vitalício guardados no backend), válido em
+     *  qualquer celular onde essa conta entrar — ver [accountPlanTierOf]. */
+    private val _accountPlanTier: StateFlow<CloudPlanTier> = auth.currentUser
+        .map { accountPlanTierOf(it, AppDateTime.nowMillis()) }
+        .stateIn(viewModelScope, screenDataSharing, CloudPlanTier.NONE)
+
+    private val _realPremiumEntitlement: StateFlow<Boolean> =
+        combine(billing.activeProductIds, _accountPlanTier) { productIds, accountTier ->
+            productIds.isNotEmpty() || accountTier != CloudPlanTier.NONE
+        }.stateIn(viewModelScope, screenDataSharing, false)
 
     /**
      * Interruptor **apenas de debug** para simular uma assinatura premium ativa sem precisar de
@@ -967,9 +992,8 @@ class VoleiViewModel(
      * [CloudPlanTier.SINGLE] no caso (não esperado) de ambas aparecerem ativas ao mesmo tempo.
      * Ver a ressalva de [_realPremiumEntitlement] sobre isso ainda não ser validado pelo backend.
      */
-    private val _realPremiumPlanTier: StateFlow<CloudPlanTier> = billing.activeProductIds
-        .map { productIds ->
-            when {
+    private val _realPremiumPlanTier: StateFlow<CloudPlanTier> = combine(billing.activeProductIds, _accountPlanTier) { productIds, accountTier ->
+            val deviceTier = when {
                 BillingProductIds.MULTI_GROUP in productIds -> CloudPlanTier.MULTI
                 BillingProductIds.SINGLE_GROUP in productIds -> CloudPlanTier.SINGLE
                 // "Apoiador vitalício" equivale ao SINGLE (1 grupo em nuvem) para sempre; uma
@@ -977,6 +1001,8 @@ class VoleiViewModel(
                 BillingProductIds.LIFETIME in productIds -> CloudPlanTier.SINGLE
                 else -> CloudPlanTier.NONE
             }
+            // Vale o maior: o da Play neste aparelho ou o da conta do app logada.
+            maxOf(deviceTier, accountTier)
         }
         .stateIn(viewModelScope, screenDataSharing, CloudPlanTier.NONE)
 
@@ -1043,8 +1069,9 @@ class VoleiViewModel(
 
     /** `true` quando a compra única "Apoiador vitalício" ([BillingProductIds.LIFETIME]) está ativa
      *  neste aparelho/conta da Play (não renova; só some com reembolso). */
-    val isLifetimeSupporter: StateFlow<Boolean> = billing.activeProductIds
-        .map { BillingProductIds.LIFETIME in it }
+    val isLifetimeSupporter: StateFlow<Boolean> = combine(billing.activeProductIds, auth.currentUser) { ids, user ->
+            BillingProductIds.LIFETIME in ids || user?.lifetimeActive == true
+        }
         .stateIn(viewModelScope, screenDataSharing, false)
 
     /** `true` quando há uma assinatura (mensal/anual) ativa — usado para avisar quem compra o
@@ -1432,16 +1459,15 @@ class VoleiViewModel(
      * ele volta só como grupo local. Devolve o nome usado, ou `null` se não deu para restaurar.
      */
     private suspend fun restoreGroupFromBackup(backup: BackupData, info: CloudGroupBackupInfo): String? {
-        if (repository.getAllGroupConfigs().any { it.publicId == info.cloudGroupId }) return null
+        val sameId = repository.getAllGroupConfigsOnDevice().firstOrNull { it.publicId == info.cloudGroupId }
+        if (sameId != null) {
+            if (sameId.accountUid == repository.accountScope.value) return null // já está nesta conta
+            releasePublicIdFromOtherAccount(sameId)
+        }
         val backupConfig = backup.groupConfig ?: return null
         val originalName = normalizeGroupName(backupConfig.groupName).ifBlank { normalizeGroupName(info.groupName) }
-        val name = uniqueGroupName(originalName, repository.getAllGroupNames().toSet())
-        val renamed = if (name == backupConfig.groupName) backup else backup.copy(
-            players = backup.players.map { it.copy(groupName = name) },
-            history = backup.history.map { it.copy(groupName = name) },
-            logs = backup.logs.map { it.copy(groupName = name) },
-            groupConfig = backupConfig.copy(groupName = name)
-        )
+        val name = uniqueGroupName(originalName, repository.getAllGroupNamesOnDevice().toSet())
+        val renamed = backupWithGroupName(backup, name)
         val prepared = prepareBackupForImport(renamed)
         performImportWithDedup(prepared.players, prepared.history, prepared.logs, emptySet())
         val playerIdMap = prepared.rawPlayers.zip(prepared.players).associate { (old, new) -> old.id to new.id }
@@ -1458,6 +1484,45 @@ class VoleiViewModel(
         finalizeGroupImport(config, name)
         if (info.isActive) transferAdminSession(name).join()
         return name
+    }
+
+    /**
+     * Um grupo de outra conta deste celular tem o mesmo id do grupo da nuvem que vai ser restaurado
+     * (ex.: veio de um .vlz exportado do grupo original, que guarda o id). O grupo da nuvem é da
+     * conta ativa, então essa cópia ganha um id novo e, se estava marcada como sincronizada com
+     * esse grupo, deixa de estar — ela nunca poderia publicar num grupo de outra conta. Grupos
+     * acompanhados como Espectador mantêm o vínculo (só o id local muda).
+     */
+    private suspend fun releasePublicIdFromOtherAccount(config: GroupConfig) {
+        val ownsSameCloudGroup = config.remoteRole == null && config.cloudGroupId == config.publicId
+        repository.saveGroupConfig(
+            config.copy(
+                publicId = Uuid.random().toString(),
+                isCloudSynced = if (ownsSameCloudGroup) false else config.isCloudSynced,
+                cloudGroupId = if (ownsSameCloudGroup) null else config.cloudGroupId
+            )
+        )
+    }
+
+    /** [backup] com todos os dados movidos para o grupo [name]. */
+    private fun backupWithGroupName(backup: BackupData, name: String): BackupData {
+        val config = backup.groupConfig
+        if (config != null && config.groupName == name) return backup
+        return backup.copy(
+            players = backup.players.map { it.copy(groupName = name) },
+            history = backup.history.map { it.copy(groupName = name) },
+            logs = backup.logs.map { it.copy(groupName = name) },
+            groupConfig = config?.copy(groupName = name)
+        )
+    }
+
+    /** Backup cujo grupo tem o nome de um grupo de outra conta logada neste celular ganha um
+     *  nome livre, para não cair escondido dentro do grupo da outra conta. */
+    private suspend fun avoidOtherAccountsGroupNames(backup: BackupData): BackupData {
+        val name = backup.groupConfig?.groupName?.let(::normalizeGroupName)?.takeIf { it.isNotBlank() } ?: return backup
+        val owner = repository.getGroupConfig(name) ?: return backup
+        if (owner.accountUid == repository.accountScope.value) return backup
+        return backupWithGroupName(backup, uniqueGroupName(name, repository.getAllGroupNamesOnDevice().toSet()))
     }
 
     /** [base], ou "[base] (2)", "(3)"... se o nome já existir (respeitando o tamanho máximo). */
@@ -1714,8 +1779,57 @@ class VoleiViewModel(
         }
     }
 
-    fun signOut() {
+    /**
+     * Sai da conta ativa e tira ela deste celular, apagando os grupos dela daqui (o que está na
+     * nuvem fica: grupos sincronizados podem ser restaurados depois). Se houver outra conta
+     * salva, ela passa a ser a ativa, com os grupos dela.
+     */
+    fun signOut() = viewModelScope.launch(ioDispatcher) {
+        val uid = currentUser.value?.accountUid
+        if (uid != null) deleteLocalGroupsOfAccount(uid)
         auth.signOut()
+    }
+
+    /** Apaga só neste celular os grupos de [uid] (nunca mexe na nuvem). */
+    private suspend fun deleteLocalGroupsOfAccount(uid: String) {
+        repository.getGroupNamesOfAccount(uid).forEach { name ->
+            clearSavedGameState(name)
+            repository.deleteGroup(name)
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Várias contas no mesmo celular
+    // ---------------------------------------------------------------------------------------
+
+    /** Contas do app logadas neste celular, para trocar sem digitar a senha de novo. */
+    val savedAccounts: StateFlow<List<SavedAccount>> = auth.savedAccounts
+        .stateIn(viewModelScope, screenDataSharing, emptyList())
+
+    fun switchAccount(accountId: String) = viewModelScope.launch { auth.switchAccount(accountId) }
+
+    /** Prepara uma vaga sem login para entrar com mais uma conta (a tela de login abre em seguida). */
+    fun prepareNewAccountLogin() = auth.prepareNewAccountLogin()
+
+    /** A tela de login fechou sem entrar: volta para a conta de antes. */
+    fun cancelNewAccountLogin() = auth.cancelNewAccountLogin()
+
+    /**
+     * Mostra os grupos da conta [uid] (`null` = sem conta). Ao entrar numa conta, ela assume os
+     * grupos sem dono (os que já estavam no celular antes da separação por conta, ou criados sem
+     * login). Depois abre o primeiro grupo da conta, ou o assistente de criar grupo se não houver.
+     */
+    private suspend fun applyAccountScope(uid: String?) {
+        if (uid != null) repository.claimUnownedGroups(uid)
+        repository.setAccountScope(uid)
+        uploadedCloudBackupHashes.clear()
+        val first = repository.getAllGroupNames().firstOrNull()
+        if (first != null) {
+            loadGroupConfig(first)
+        } else {
+            // Sem grupos nesta conta: não persiste nenhum grupo até o usuário confirmar um nome.
+            startFreshGroupOnboarding()
+        }
     }
 
     /** Atualiza o apelido público, nome completo e data de nascimento do usuário logado. */
@@ -1741,7 +1855,10 @@ class VoleiViewModel(
     fun deleteAccount(onResult: (String?) -> Unit) {
         _authInProgress.value = true
         viewModelScope.launch {
+            val uid = currentUser.value?.accountUid
             val error = auth.deleteAccount()
+            // Conta apagada: os grupos dela saem deste celular, como ao sair da conta.
+            if (error == null && uid != null) withContext(ioDispatcher) { deleteLocalGroupsOfAccount(uid) }
             _authInProgress.value = false
             onResult(error)
         }
@@ -2165,14 +2282,15 @@ class VoleiViewModel(
     init {
         loadPreferences()
         viewModelScope.launch {
-            val existingGroups = repository.getAllGroupNames()
-            val initialGroup = existingGroups.firstOrNull()
-            if (initialGroup != null) {
-                loadGroupConfig(initialGroup)
-            } else {
-                // Instalação nova: não persiste nenhum grupo até o usuário confirmar um nome válido.
-                startFreshGroupOnboarding()
+            // Cada conta do app vê só os seus grupos (ver [applyAccountScope]). Espera a conta
+            // logada aparecer (com limite, para nunca travar a abertura sem rede) antes do
+            // primeiro carregamento; depois, cada troca de conta recarrega os grupos.
+            val initialUid = withTimeoutOrNull(ACCOUNT_SCOPE_WAIT_MILLIS) {
+                auth.currentUser.first()?.accountUid
             }
+            applyAccountScope(initialUid)
+            auth.currentUser.map { it?.accountUid }.distinctUntilChanged()
+                .collect { uid -> if (uid != repository.accountScope.value) applyAccountScope(uid) }
         }
         observeAndPersistGameState()
         observeAndPushCloudLiveState()
@@ -3710,6 +3828,11 @@ class VoleiViewModel(
         if (normalizedName.isBlank()) return@launch
 
         val existingConfig = repository.getGroupConfig(normalizedName)
+        if (existingConfig != null && existingConfig.accountUid != repository.accountScope.value) {
+            // Nomes de grupo são únicos no celular: este já é de outra conta logada aqui.
+            showMessage(strings.get(Res.string.group_name_used_by_other_account))
+            return@launch
+        }
         if (existingConfig != null) {
             loadGroupConfig(normalizedName)
             return@launch
@@ -5602,7 +5725,7 @@ class VoleiViewModel(
                     val backup = AppJson.decodeFromString(BackupData.serializer(), json)
 
                     if (backup != null) {
-                        val prepared = prepareBackupForImport(backup)
+                        val prepared = prepareBackupForImport(avoidOtherAccountsGroupNames(backup))
                         val rawSafePlayers = prepared.rawPlayers
                         val safeGroupConfig = prepared.groupConfig
                         val safePlayers = prepared.players
@@ -5863,7 +5986,9 @@ class VoleiViewModel(
         val safeGroupConfig = backup.groupConfig?.let { gc ->
             gc.copy(
                 groupName = normalizeGroupName(gc.groupName),
-                publicId = gc.publicId.ifBlank { Uuid.random().toString() }
+                publicId = gc.publicId.ifBlank { Uuid.random().toString() },
+                // A conta de quem exportou não vale aqui: o grupo fica com a conta ativa.
+                accountUid = null
             )
         }
 

@@ -14,6 +14,7 @@ import com.bismarck.voleimanager.app.util.RemoteEloLogEntry
 import com.bismarck.voleimanager.app.util.RemoteHistoryEntry
 import com.bismarck.voleimanager.app.util.RemoteTournamentRequest
 import com.bismarck.voleimanager.app.util.RemoteTournamentState
+import com.bismarck.voleimanager.app.util.SavedAccount
 import com.bismarck.voleimanager.app.util.SubscriptionOffer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -43,6 +44,15 @@ interface AuthService {
     suspend fun changePassword(currentPassword: String, newPassword: String): String?
     suspend fun sendPasswordResetEmail(email: String): String?
     suspend fun deleteAccount(): String?
+
+    /** Contas do app logadas neste celular (sem a sessão anônima de Espectador). */
+    val savedAccounts: Flow<List<SavedAccount>>
+    /** Torna [accountId] ([SavedAccount.id]) a conta ativa, sem pedir a senha de novo. */
+    suspend fun switchAccount(accountId: String)
+    /** Deixa uma vaga sem login ativa, para entrar com mais uma conta pela tela de login. */
+    fun prepareNewAccountLogin()
+    /** Desiste de entrar com outra conta: volta à conta que estava ativa antes. */
+    fun cancelNewAccountLogin()
 }
 
 interface BillingService {
@@ -123,6 +133,10 @@ object UnavailableAuthService : AuthService {
     override suspend fun changePassword(currentPassword: String, newPassword: String): String? = UNAVAILABLE
     override suspend fun sendPasswordResetEmail(email: String): String? = UNAVAILABLE
     override suspend fun deleteAccount(): String? = UNAVAILABLE
+    override val savedAccounts: Flow<List<SavedAccount>> = flowOf(emptyList())
+    override suspend fun switchAccount(accountId: String) {}
+    override fun prepareNewAccountLogin() {}
+    override fun cancelNewAccountLogin() {}
 }
 
 object UnavailableBillingService : BillingService {

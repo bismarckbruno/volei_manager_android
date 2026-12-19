@@ -5,12 +5,32 @@ import com.bismarck.voleimanager.app.data.model.MatchHistory
 import com.bismarck.voleimanager.app.data.model.Player
 import com.bismarck.voleimanager.app.data.model.PlayerEloLog
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 
 class VoleiRepository(private val voleiDao: com.bismarck.voleimanager.app.data.VoleiDao) {
 
     val allPlayers: Flow<List<com.bismarck.voleimanager.app.data.model.Player>> = voleiDao.getAllPlayers()
     val history: Flow<List<com.bismarck.voleimanager.app.data.model.MatchHistory>> = voleiDao.getHistory()
-    val allGroupConfigs: Flow<List<com.bismarck.voleimanager.app.data.model.GroupConfig>> = voleiDao.getAllGroupConfigsFlow()
+    /**
+     * Conta do app ativa ([GroupConfig.accountUid]); `null` = sem conta. As listas de grupos
+     * abaixo só trazem os grupos dessa conta, para várias contas no mesmo celular não misturarem
+     * os grupos. Quem define é o `VoleiViewModel`, ao trocar de conta. As versões `OnDevice`
+     * ignoram a conta (ex.: checar se um nome de grupo já existe no celular).
+     */
+    private val _accountScope = MutableStateFlow<String?>(null)
+    val accountScope: StateFlow<String?> = _accountScope.asStateFlow()
+
+    fun setAccountScope(uid: String?) {
+        _accountScope.value = uid
+    }
+
+    val allGroupConfigs: Flow<List<com.bismarck.voleimanager.app.data.model.GroupConfig>> =
+        combine(voleiDao.getAllGroupConfigsFlow(), _accountScope) { configs, uid ->
+            configs.filter { it.accountUid == uid }
+        }
 
     // --- ESTA LINHA CORRIGE O ERRO 'eloLogs' ---
     val eloLogs: Flow<List<com.bismarck.voleimanager.app.data.model.PlayerEloLog>> = voleiDao.getAllEloLogs()
@@ -111,9 +131,44 @@ class VoleiRepository(private val voleiDao: com.bismarck.voleimanager.app.data.V
 
     // --- Configs ---
     suspend fun getGroupConfig(groupName: String) = voleiDao.getGroupConfig(groupName)
-    suspend fun saveGroupConfig(config: com.bismarck.voleimanager.app.data.model.GroupConfig) = voleiDao.saveGroupConfig(config)
-    suspend fun getAllGroupConfigs() = voleiDao.getAllGroupConfigs()
-    suspend fun getAllGroupNames() = voleiDao.getAllGroupNames()
+    /** Grupo novo (sem dono) fica com a conta ativa; grupos existentes mantêm a conta deles. */
+    suspend fun saveGroupConfig(config: com.bismarck.voleimanager.app.data.model.GroupConfig) =
+        voleiDao.saveGroupConfig(
+            if (config.accountUid == null && _accountScope.value != null) config.copy(accountUid = _accountScope.value) else config
+        )
+
+    /** Grupos da conta ativa. */
+    suspend fun getAllGroupConfigs(): List<GroupConfig> {
+        val uid = _accountScope.value
+        return voleiDao.getAllGroupConfigs().filter { it.accountUid == uid }
+    }
+
+    /** Nomes dos grupos da conta ativa (inclui nomes antigos sem configuração, que são de quem
+     *  está sem conta). */
+    suspend fun getAllGroupNames(): List<String> {
+        val uid = _accountScope.value
+        val owners = voleiDao.getAllGroupConfigs().associate { it.groupName to it.accountUid }
+        return voleiDao.getAllGroupNames().filter { owners[it] == uid }
+    }
+
+    suspend fun getAllGroupConfigsOnDevice() = voleiDao.getAllGroupConfigs()
+    suspend fun getAllGroupNamesOnDevice() = voleiDao.getAllGroupNames()
+
+    /** Passa para [uid] os grupos sem dono (criados sem conta ou antes da v24). */
+    suspend fun claimUnownedGroups(uid: String) {
+        voleiDao.getAllGroupConfigs().filter { it.accountUid == null }
+            .forEach { voleiDao.saveGroupConfig(it.copy(accountUid = uid)) }
+    }
+
+    /** Grupos de [uid] neste celular (para apagar ao sair da conta). */
+    suspend fun getGroupNamesOfAccount(uid: String): List<String> =
+        voleiDao.getAllGroupConfigs().filter { it.accountUid == uid }.map { it.groupName }
+
+    /** Devolve os grupos de [uid] para o modo sem conta (ex.: a conta foi apagada). */
+    suspend fun releaseGroupsOfAccount(uid: String) {
+        voleiDao.getAllGroupConfigs().filter { it.accountUid == uid }
+            .forEach { voleiDao.saveGroupConfig(it.copy(accountUid = null)) }
+    }
 
     // --- Group Management ---
     suspend fun renameGroup(oldName: String, newName: String) {

@@ -37,7 +37,7 @@ object LivePresenceManager : com.bismarck.voleimanager.app.platform.LivePresence
     private fun databaseOrNull(): FirebaseDatabase? {
         if (isRunningInUnitTest) return null
         return try {
-            Firebase.database
+            FirebaseAccounts.database()
         } catch (e: Exception) {
             Log.d(TAG, "Realtime Database indisponível: ${e.message}")
             null

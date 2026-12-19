@@ -961,4 +961,11 @@
     <string name="cloud_restore_retry">Reintentar</string>
     <string name="cloud_restore_done">Grupo "%1$s" restaurado.</string>
     <string name="cloud_restore_failed">No se pudo restaurar el grupo. Inténtalo de nuevo.</string>
+    <string name="group_name_used_by_other_account">Otra cuenta con sesión iniciada en este teléfono ya tiene un grupo con ese nombre. Elige otro nombre.</string>
+    <string name="account_switch_section">Cambiar de cuenta</string>
+    <string name="account_add">Agregar otra cuenta</string>
+    <plurals name="account_local_groups_deleted">
+        <item quantity="one">El grupo de esta cuenta se eliminará de este teléfono. Lo que está en la nube se queda allí: los grupos sincronizados se pueden restaurar después.</item>
+        <item quantity="other">Los %1$d grupos de esta cuenta se eliminarán de este teléfono. Lo que está en la nube se queda allí: los grupos sincronizados se pueden restaurar después.</item>
+    </plurals>
 </resources>

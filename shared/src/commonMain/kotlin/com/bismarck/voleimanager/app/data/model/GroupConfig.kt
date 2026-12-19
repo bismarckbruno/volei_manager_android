@@ -250,7 +250,14 @@ data class GroupConfig(
      * Grupo somente leitura porque a assinatura acabou e a carência passou: dá para ver o
      * histórico e exportar o backup, mas não jogar. Nada é apagado. DB v22.
      */
-    val lockedByPlan: Boolean = false
+    val lockedByPlan: Boolean = false,
+    /**
+     * Conta do app (uid do Firebase) dona do grupo neste celular: com várias contas logadas, cada
+     * uma vê só os seus grupos. Nulo = grupo de quem está sem conta (ou criado antes da v24 e
+     * ainda não assumido por uma conta). Só vale localmente: ao importar/restaurar, vira a conta
+     * ativa. DB v24.
+     */
+    val accountUid: String? = null
 ) {
     val type: GroupType
         get() = GroupType.fromStoredValue(groupType)

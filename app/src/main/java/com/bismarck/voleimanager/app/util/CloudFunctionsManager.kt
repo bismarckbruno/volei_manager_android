@@ -27,7 +27,7 @@ object CloudFunctionsManager : com.bismarck.voleimanager.app.platform.CloudFunct
     private fun functionsOrNull(): FirebaseFunctions? {
         if (isRunningInUnitTest) return null
         return try {
-            Firebase.functions
+            FirebaseAccounts.functions()
         } catch (e: Exception) {
             Log.d(TAG, "Firebase Functions indisponível: ${e.message}")
             null

@@ -9,6 +9,7 @@ import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
+import com.bismarck.voleimanager.app.util.SavedAccount
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -56,6 +57,7 @@ object AuthManager : com.bismarck.voleimanager.app.platform.AuthService {
      *  Firestore ainda não confirmou a última escrita — ver [localOverrides]. */
     fun init(context: Context) {
         appContext = context.applicationContext
+        FirebaseAccounts.init(context)
     }
 
     private fun authOrNull(): FirebaseAuth? {
@@ -65,7 +67,7 @@ object AuthManager : com.bismarck.voleimanager.app.platform.AuthService {
         // comportamento já existente quando o Firebase não está configurado.
         if (isRunningInUnitTest) return null
         return try {
-            Firebase.auth
+            FirebaseAccounts.auth()
         } catch (e: Exception) {
             Log.d(TAG, "Firebase Auth indisponível: ${e.message}")
             null
@@ -75,7 +77,7 @@ object AuthManager : com.bismarck.voleimanager.app.platform.AuthService {
     private fun firestoreOrNull(): FirebaseFirestore? {
         if (isRunningInUnitTest) return null
         return try {
-            Firebase.firestore
+            FirebaseAccounts.firestore()
         } catch (e: Exception) {
             Log.d(TAG, "Firestore indisponível: ${e.message}")
             null
@@ -178,8 +180,13 @@ object AuthManager : com.bismarck.voleimanager.app.platform.AuthService {
         }
     }
 
-    private fun authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
-        val auth = authOrNull()
+    /** Segue a conta ativa ([FirebaseAccounts.activeSlot]): trocar de conta reemite o usuário. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun authStateFlow(): Flow<FirebaseUser?> =
+        FirebaseAccounts.activeSlot.flatMapLatest { slot -> authStateFlowFor(slot) }
+
+    private fun authStateFlowFor(slot: String): Flow<FirebaseUser?> = callbackFlow {
+        val auth = if (isRunningInUnitTest) null else FirebaseAccounts.authFor(slot)
         if (auth == null) {
             trySend(null)
             awaitClose { }
@@ -222,7 +229,10 @@ object AuthManager : com.bismarck.voleimanager.app.platform.AuthService {
         hasPasswordProvider = user.providerData.any {
             it.providerId == com.google.firebase.auth.EmailAuthProvider.PROVIDER_ID
         },
-        isAnonymous = user.isAnonymous
+        isAnonymous = user.isAnonymous,
+        entitlementTier = (profile?.get("activeEntitlement") as? Map<*, *>)?.get("tier") as? String,
+        entitlementExpiresAt = (profile?.get("activeEntitlement") as? Map<*, *>)?.get("expiresAt") as? String,
+        lifetimeActive = (profile?.get("lifetimeEntitlement") as? Map<*, *>)?.let { it["revokedAt"] == null } ?: false
     )
 
     /** Proteção simples e local contra scripts de criação em massa de contas: não substitui uma
@@ -454,8 +464,74 @@ object AuthManager : com.bismarck.voleimanager.app.platform.AuthService {
         }
     }
 
+    /** Sai da conta ativa e tira ela do celular; se houver outra conta salva, ela vira a ativa. */
     override fun signOut() {
+        val slot = FirebaseAccounts.activeSlot.value
         authOrNull()?.signOut()
+        FirebaseAccounts.removeSlot(slot)
+        signedInSlots().firstOrNull()?.let { FirebaseAccounts.activate(it) }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Várias contas no mesmo celular (ver [FirebaseAccounts])
+    // ---------------------------------------------------------------------------------------
+
+    /** Vaga ativa antes de [prepareNewAccountLogin], para [cancelNewAccountLogin] voltar a ela. */
+    private var slotBeforeNewLogin: String? = null
+
+    private fun signedInSlots(): List<String> = FirebaseAccounts.slots.value.filter { slot ->
+        FirebaseAccounts.authFor(slot)?.currentUser?.isAnonymous == false
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val savedAccounts: Flow<List<SavedAccount>> =
+        combine(FirebaseAccounts.slots, FirebaseAccounts.activeSlot) { slots, active -> slots to active }
+            .flatMapLatest { (slots, active) ->
+                callbackFlow {
+                    fun emit() {
+                        trySend(slots.mapNotNull { slot ->
+                            val user = FirebaseAccounts.authFor(slot)?.currentUser ?: return@mapNotNull null
+                            if (user.isAnonymous) return@mapNotNull null
+                            val cached = readCachedProfile(user.uid)
+                            SavedAccount(
+                                id = slot,
+                                uid = user.uid,
+                                email = user.email,
+                                name = (cached[FIELD_NICKNAME] ?: user.displayName)?.takeIf { it.isNotBlank() }
+                                    ?: user.email.orEmpty(),
+                                photoBase64 = cached[FIELD_PHOTO_BASE64],
+                                isActive = slot == active
+                            )
+                        })
+                    }
+                    val auths = if (isRunningInUnitTest) emptyList() else slots.mapNotNull { FirebaseAccounts.authFor(it) }
+                    val listener = FirebaseAuth.AuthStateListener { emit() }
+                    auths.forEach { it.addAuthStateListener(listener) }
+                    emit()
+                    awaitClose { auths.forEach { it.removeAuthStateListener(listener) } }
+                }
+            }
+
+    override suspend fun switchAccount(accountId: String) {
+        slotBeforeNewLogin = null
+        FirebaseAccounts.activate(accountId)
+    }
+
+    override fun prepareNewAccountLogin() {
+        val current = FirebaseAccounts.activeSlot.value
+        val empty = FirebaseAccounts.emptySlotForNewAccount()
+        if (empty != current) slotBeforeNewLogin = current
+        FirebaseAccounts.activate(empty)
+    }
+
+    override fun cancelNewAccountLogin() {
+        val previous = slotBeforeNewLogin ?: return
+        slotBeforeNewLogin = null
+        val current = FirebaseAccounts.activeSlot.value
+        if (FirebaseAccounts.authFor(current)?.currentUser == null) {
+            FirebaseAccounts.removeSlot(current)
+            FirebaseAccounts.activate(previous)
+        }
     }
 
     /** Atualiza o apelido público, nome completo e data de nascimento do usuário logado. Aplica a
@@ -618,6 +694,9 @@ object AuthManager : com.bismarck.voleimanager.app.platform.AuthService {
             }.getOrThrow()
             clearCachedProfile(uid)
             if (localOverridesUid == uid) localOverrides.value = emptyMap()
+            // A conta apagada sai da lista; se houver outra salva, ela vira a ativa.
+            FirebaseAccounts.removeSlot(FirebaseAccounts.activeSlot.value)
+            signedInSlots().firstOrNull()?.let { FirebaseAccounts.activate(it) }
             null
         } catch (e: Exception) {
             if (e is com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException) {

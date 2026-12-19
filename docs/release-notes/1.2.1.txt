@@ -1,0 +1,208 @@
+<en-US>
+• New: tournaments, with knockout, round robin or groups, set-by-set scoring and standings
+• Rotating groups: best of 3 or 5 sets and teams with one player short
+• Premium: free trial, lifetime option, Elo evolution chart, team colors and restoring synced groups from the cloud
+• Free plan: up to 3 groups and 1 tournament in progress
+• Several accounts on one phone, each with its own groups; Premium follows your account
+• Better TalkBack support and bug fixes
+</en-US>
+<ar>
+• جديد: البطولات، بنظام خروج المغلوب أو الدوري أو المجموعات، مع النقاط شوطًا بشوط والترتيب
+• المجموعات الدوّارة: أفضل 3 أو 5 أشواط وفرق ينقصها لاعب واحد
+• بريميوم: فترة تجريبية مجانية، خيار مدى الحياة، رسم تطور Elo، ألوان الفرق واستعادة المجموعات المتزامنة من السحابة
+• الخطة المجانية: حتى 3 مجموعات وبطولة واحدة قيد التقدم
+• عدة حسابات على هاتف واحد، لكل حساب مجموعاته؛ وبريميوم يتبع حسابك
+• دعم أفضل لـ TalkBack وإصلاح أخطاء
+</ar>
+<cs-CZ>
+• Novinka: turnaje – vyřazovací, každý s každým nebo skupiny, se skóre po setech a tabulkou
+• Rotující skupiny: na 3 nebo 5 setů a týmy s jedním hráčem méně
+• Premium: zkušební verze zdarma, doživotní možnost, graf vývoje Elo, barvy týmů a obnovení synchronizovaných skupin z cloudu
+• Bezplatný tarif: až 3 skupiny a 1 probíhající turnaj
+• Více účtů v jednom telefonu, každý s vlastními skupinami; Premium patří k vašemu účtu
+• Lepší podpora TalkBack a opravy chyb
+</cs-CZ>
+<da-DK>
+• Nyt: turneringer med knockout, alle mod alle eller grupper, point sæt for sæt og stilling
+• Roterende grupper: bedst af 3 eller 5 sæt og hold med én spiller for lidt
+• Premium: gratis prøveperiode, livstidsmulighed, graf over Elo-udvikling, holdfarver og gendannelse af synkroniserede grupper fra skyen
+• Gratisplan: op til 3 grupper og 1 igangværende turnering
+• Flere konti på én telefon, hver med sine egne grupper; Premium følger din konto
+• Bedre TalkBack-understøttelse og fejlrettelser
+</da-DK>
+<de-DE>
+• Neu: Turniere mit K.-o., Jeder gegen jeden oder Gruppen, Satz-für-Satz-Zählung und Tabelle
+• Rotierende Gruppen: Best of 3 oder 5 Sätze und Teams mit einem Spieler weniger
+• Premium: kostenloser Test, Lifetime-Option, Elo-Verlaufsdiagramm, Teamfarben und Wiederherstellung aus der Cloud
+• Gratis-Plan: bis zu 3 Gruppen und 1 laufendes Turnier
+• Mehrere Konten auf einem Handy, jedes mit eigenen Gruppen; Premium gilt für dein Konto
+• Bessere TalkBack-Unterstützung und Fehlerbehebungen
+</de-DE>
+<es-419>
+• Nuevo: torneos con eliminación, todos contra todos o grupos, marcador set a set y posiciones
+• Grupos rotativos: al mejor de 3 o 5 sets y equipos con un jugador menos
+• Premium: prueba gratis, opción vitalicia, gráfico de evolución del Elo, colores de equipo y restaurar grupos desde la nube
+• Plan gratis: hasta 3 grupos y 1 torneo en curso
+• Varias cuentas en el mismo teléfono, cada una con sus grupos; el Premium sigue a tu cuenta
+• Mejor compatibilidad con TalkBack y correcciones
+</es-419>
+<es-ES>
+• Nuevo: torneos con eliminatoria, liga o grupos, marcador set a set y clasificación
+• Grupos rotativos: al mejor de 3 o 5 sets y equipos con un jugador menos
+• Premium: prueba gratuita, opción vitalicia, gráfico de evolución del Elo, colores de equipo y restaurar grupos sincronizados desde la nube
+• Plan gratuito: hasta 3 grupos y 1 torneo en curso
+• Varias cuentas en el mismo teléfono, cada una con sus grupos; el Premium sigue a tu cuenta
+• Mejor compatibilidad con TalkBack y correcciones
+</es-ES>
+<fi-FI>
+• Uutta: turnaukset – pudotuspelit, sarja tai lohkot, pisteet erä kerrallaan ja sarjataulukko
+• Kiertävät ryhmät: paras kolmesta tai viidestä erästä ja vajaat joukkueet
+• Premium: ilmainen kokeilu, elinikäinen vaihtoehto, Elo-kehityskaavio, joukkueiden värit ja ryhmien palautus pilvestä
+• Ilmaisversio: enintään 3 ryhmää ja 1 käynnissä oleva turnaus
+• Useita tilejä samassa puhelimessa, jokaisella omat ryhmänsä; Premium kulkee tilisi mukana
+• Parempi TalkBack-tuki ja virhekorjauksia
+</fi-FI>
+<fr-FR>
+• Nouveau : tournois à élimination, championnat ou poules, score set par set et classement
+• Groupes en rotation : au meilleur des 3 ou 5 sets et équipes avec un joueur en moins
+• Premium : essai gratuit, option à vie, courbe de l'Elo, couleurs d'équipe et restauration depuis le cloud
+• Offre gratuite : jusqu'à 3 groupes et 1 tournoi en cours
+• Plusieurs comptes sur un même téléphone, chacun avec ses groupes ; le Premium suit votre compte
+• Meilleure prise en charge de TalkBack et corrections
+</fr-FR>
+<hi-IN>
+• नया: टूर्नामेंट – नॉकआउट, राउंड रॉबिन या ग्रुप, सेट-दर-सेट स्कोर और स्टैंडिंग के साथ
+• रोटेटिंग ग्रुप: 3 या 5 सेट में से सर्वश्रेष्ठ और एक खिलाड़ी कम वाली टीमें
+• प्रीमियम: मुफ़्त ट्रायल, लाइफ़टाइम विकल्प, Elo विकास चार्ट, टीम के रंग और सिंक किए गए ग्रुप क्लाउड से वापस लाना
+• मुफ़्त प्लान: अधिकतम 3 ग्रुप और 1 चालू टूर्नामेंट
+• एक फ़ोन पर कई खाते, हर खाते के अपने ग्रुप; प्रीमियम आपके खाते के साथ चलता है
+• बेहतर TalkBack सपोर्ट और बग फ़िक्स
+</hi-IN>
+<hu-HU>
+• Újdonság: tornák – kieséses, körmérkőzéses vagy csoportos, szettenkénti pontozással és tabellával
+• Rotációs csoportok: 3 vagy 5 nyert szettig és egy játékossal kevesebb csapatok
+• Prémium: ingyenes próbaidő, élethosszig tartó opció, Elo-fejlődési grafikon, csapatszínek és visszaállítás a felhőből
+• Ingyenes csomag: legfeljebb 3 csoport és 1 folyamatban lévő torna
+• Több fiók egy telefonon, mindegyik saját csoportokkal; a Prémium a fiókodhoz tartozik
+• Jobb TalkBack-támogatás és hibajavítások
+</hu-HU>
+<id>
+• Baru: turnamen gugur, setengah kompetisi, atau grup, dengan skor per set dan klasemen
+• Grup bergilir: best of 3 atau 5 set dan tim dengan kurang satu pemain
+• Premium: uji coba gratis, opsi seumur hidup, grafik perkembangan Elo, warna tim, dan pemulihan grup dari cloud
+• Paket gratis: hingga 3 grup dan 1 turnamen yang sedang berjalan
+• Beberapa akun di satu ponsel, masing-masing dengan grupnya sendiri; Premium mengikuti akun Anda
+• Dukungan TalkBack yang lebih baik dan perbaikan bug
+</id>
+<it-IT>
+• Novità: tornei a eliminazione, girone o gironi, con punteggio set per set e classifica
+• Gruppi a rotazione: al meglio dei 3 o 5 set e squadre con un giocatore in meno
+• Premium: prova gratuita, opzione a vita, grafico dell'andamento Elo, colori delle squadre e ripristino dal cloud
+• Piano gratuito: fino a 3 gruppi e 1 torneo in corso
+• Più account sullo stesso telefono, ognuno con i suoi gruppi; il Premium segue il tuo account
+• Migliore supporto a TalkBack e correzioni
+</it-IT>
+<iw-IL>
+• חדש: טורנירים – נוקאאוט, ליגה או בתים, עם ניקוד לפי מערכה וטבלה
+• קבוצות מתחלפות: הטוב מ־3 או מ־5 מערכות וקבוצות עם שחקן אחד פחות
+• פרימיום: תקופת ניסיון בחינם, אפשרות לכל החיים, גרף התפתחות Elo, צבעי קבוצות ושחזור קבוצות מסונכרנות מהענן
+• תוכנית חינמית: עד 3 קבוצות וטורניר פעיל אחד
+• כמה חשבונות באותו טלפון, לכל אחד הקבוצות שלו; הפרימיום עובר עם החשבון שלך
+• תמיכה טובה יותר ב־TalkBack ותיקוני באגים
+</iw-IL>
+<no-NO>
+• Nytt: turneringer med utslag, serie eller grupper, poeng sett for sett og tabell
+• Roterende grupper: best av 3 eller 5 sett og lag med én spiller for lite
+• Premium: gratis prøveperiode, livstidsvalg, graf over Elo-utvikling, lagfarger og gjenoppretting av synkroniserte grupper fra skyen
+• Gratisplan: opptil 3 grupper og 1 pågående turnering
+• Flere kontoer på én telefon, hver med egne grupper; Premium følger kontoen din
+• Bedre TalkBack-støtte og feilrettinger
+</no-NO>
+<pl-PL>
+• Nowość: turnieje – puchar, każdy z każdym lub grupy, z wynikiem set po secie i tabelą
+• Grupy rotacyjne: do 2 lub 3 wygranych setów i drużyny z jednym zawodnikiem mniej
+• Premium: darmowy okres próbny, opcja dożywotnia, wykres zmian Elo, kolory drużyn i przywracanie zsynchronizowanych grup z chmury
+• Plan darmowy: do 3 grup i 1 trwający turniej
+• Kilka kont na jednym telefonie, każde z własnymi grupami; Premium idzie za Twoim kontem
+• Lepsza obsługa TalkBack i poprawki błędów
+</pl-PL>
+<pt-BR>
+• Novo: campeonatos em mata-mata, pontos corridos ou grupos, com placar set a set e classificação
+• Grupos rotativos: melhor de 3 ou 5 sets e times com um jogador a menos
+• Premium: teste grátis, opção vitalícia, gráfico de evolução do Elo, cores dos times e restauração de grupos sincronizados da nuvem
+• Plano grátis: até 3 grupos e 1 campeonato em andamento
+• Várias contas no mesmo celular, cada uma com seus grupos; o Premium acompanha sua conta
+• Melhorias no TalkBack e correções
+</pt-BR>
+<ro>
+• Nou: turnee eliminatorii, fiecare cu fiecare sau pe grupe, cu scor pe seturi și clasament
+• Grupuri prin rotație: cel mai bun din 3 sau 5 seturi și echipe cu un jucător în minus
+• Premium: probă gratuită, opțiune pe viață, grafic Elo, culori pentru echipe și restaurare din cloud
+• Plan gratuit: până la 3 grupuri și 1 turneu în desfășurare
+• Mai multe conturi pe același telefon, fiecare cu grupurile lui; Premium urmează contul tău
+• Suport TalkBack îmbunătățit și remedieri
+</ro>
+<ru-RU>
+• Новое: турниры – олимпийская система, круговой или группы, со счётом по сетам и таблицей
+• Группы с ротацией: до 2 или 3 побед в сетах и команды без одного игрока
+• Премиум: бесплатный пробный период, пожизненный вариант, график изменения Elo, цвета команд и восстановление групп из облака
+• Бесплатный план: до 3 групп и 1 текущий турнир
+• Несколько аккаунтов на одном телефоне, у каждого свои группы; Премиум привязан к аккаунту
+• Улучшена поддержка TalkBack и исправлены ошибки
+</ru-RU>
+<sk>
+• Novinka: turnaje – vyraďovacie, každý s každým alebo skupiny, so skóre po setoch a tabuľkou
+• Rotujúce skupiny: na 3 alebo 5 setov a tímy s jedným hráčom menej
+• Premium: skúšobná verzia zadarmo, doživotná možnosť, graf vývoja Elo, farby tímov a obnovenie synchronizovaných skupín z cloudu
+• Bezplatný plán: až 3 skupiny a 1 prebiehajúci turnaj
+• Viac účtov v jednom telefóne, každý s vlastnými skupinami; Premium patrí k vášmu účtu
+• Lepšia podpora TalkBack a opravy chýb
+</sk>
+<sv-SE>
+• Nytt: turneringar med utslagning, serie eller grupper, poäng set för set och tabell
+• Roterande grupper: bäst av 3 eller 5 set och lag med en spelare kort
+• Premium: gratis provperiod, livstidsalternativ, diagram över Elo-utveckling, lagfärger och återställning av synkade grupper från molnet
+• Gratisplan: upp till 3 grupper och 1 pågående turnering
+• Flera konton på en telefon, var och en med egna grupper; Premium följer ditt konto
+• Bättre stöd för TalkBack och buggfixar
+</sv-SE>
+<th>
+• ใหม่: ทัวร์นาเมนต์แบบแพ้คัดออก พบกันหมด หรือแบ่งกลุ่ม พร้อมคะแนนทีละเซตและตารางคะแนน
+• กลุ่มหมุนเวียน: แข่ง 3 หรือ 5 เซต และทีมที่ขาดผู้เล่นหนึ่งคน
+• พรีเมียม: ทดลองใช้ฟรี ตัวเลือกตลอดชีพ กราฟพัฒนาการ Elo สีทีม และกู้คืนกลุ่มที่ซิงค์จากคลาวด์
+• แผนฟรี: สูงสุด 3 กลุ่มและ 1 ทัวร์นาเมนต์ที่กำลังแข่ง
+• หลายบัญชีในโทรศัพท์เครื่องเดียว แต่ละบัญชีมีกลุ่มของตัวเอง และพรีเมียมผูกกับบัญชีของคุณ
+• รองรับ TalkBack ดีขึ้นและแก้ไขข้อบกพร่อง
+</th>
+<tr-TR>
+• Yeni: eleme, lig veya grup usulü turnuvalar; set set skor ve puan durumu
+• Rotasyonlu gruplar: 3 veya 5 setlik maçlar ve bir oyuncu eksik takımlar
+• Premium: ücretsiz deneme, ömür boyu seçeneği, Elo gelişim grafiği, takım renkleri ve senkronize grupları buluttan geri yükleme
+• Ücretsiz plan: en fazla 3 grup ve devam eden 1 turnuva
+• Tek telefonda birden fazla hesap, her birinin kendi grupları; Premium hesabınla birlikte gelir
+• Daha iyi TalkBack desteği ve hata düzeltmeleri
+</tr-TR>
+<uk>
+• Нове: турніри – олімпійська система, коловий або групи, з рахунком по сетах і таблицею
+• Групи з ротацією: до 2 або 3 перемог у сетах і команди без одного гравця
+• Преміум: безкоштовний пробний період, довічний варіант, графік зміни Elo, кольори команд і відновлення груп із хмари
+• Безкоштовний план: до 3 груп і 1 поточний турнір
+• Кілька облікових записів на одному телефоні, у кожного свої групи; Преміум прив'язаний до облікового запису
+• Краща підтримка TalkBack і виправлення помилок
+</uk>
+<vi>
+• Mới: giải đấu loại trực tiếp, vòng tròn hoặc vòng bảng, có tỷ số từng set và bảng xếp hạng
+• Nhóm xoay vòng: thắng 2/3 hoặc 3/5 set và đội thiếu một người
+• Premium: dùng thử miễn phí, gói trọn đời, biểu đồ diễn biến Elo, màu đội và khôi phục nhóm đã đồng bộ từ đám mây
+• Gói miễn phí: tối đa 3 nhóm và 1 giải đấu đang diễn ra
+• Nhiều tài khoản trên một điện thoại, mỗi tài khoản có nhóm riêng; Premium đi theo tài khoản của bạn
+• Hỗ trợ TalkBack tốt hơn và sửa lỗi
+</vi>
+<zh-CN>
+• 新增：锦标赛，支持淘汰赛、循环赛或小组赛，逐局计分和积分榜
+• 轮换小组：三局两胜或五局三胜，并支持少一名队员的队伍
+• 高级版：免费试用、终身选项、Elo 变化图表、队伍颜色，以及从云端恢复已同步的小组
+• 免费版：最多 3 个小组和 1 个进行中的锦标赛
+• 同一手机可登录多个账号，各自的小组互不混合；高级版跟随你的账号
+• 改进 TalkBack 支持并修复问题
+</zh-CN>

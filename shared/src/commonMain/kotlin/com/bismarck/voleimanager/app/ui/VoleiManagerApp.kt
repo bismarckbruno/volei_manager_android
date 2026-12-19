@@ -79,6 +79,7 @@ import com.bismarck.voleimanager.app.ui.viewmodel.UserProfileType
 import com.bismarck.voleimanager.app.ui.viewmodel.PostProfileOnboardingStage
 import com.bismarck.voleimanager.app.util.AppDateTime
 import com.bismarck.voleimanager.app.util.AppAuthUser
+import com.bismarck.voleimanager.app.util.SavedAccount
 import com.bismarck.voleimanager.app.util.decodeAvatarBase64
 import com.bismarck.voleimanager.app.util.compressAvatarBitmap
 import com.bismarck.voleimanager.app.ui.viewmodel.VoleiViewModel
@@ -151,7 +152,10 @@ private fun DrawerAccountHeader(
     onLogoutClick: () -> Unit,
     onEditPhotoClick: () -> Unit,
     onEditProfileClick: () -> Unit,
-    onResendVerificationClick: () -> Unit
+    onResendVerificationClick: () -> Unit,
+    savedAccounts: List<SavedAccount> = emptyList(),
+    onSwitchAccount: (SavedAccount) -> Unit = {},
+    onAddAccountClick: () -> Unit = {}
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Box {
@@ -186,6 +190,37 @@ private fun DrawerAccountHeader(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 offset = DpOffset(x = 0.dp, y = 4.dp)
             ) {
+                // Outras contas logadas neste celular: troca sem digitar a senha de novo.
+                val otherAccounts = savedAccounts.filter { !it.isActive }
+                if (otherAccounts.isNotEmpty()) {
+                    Text(
+                        stringResource(Res.string.account_switch_section),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                    otherAccounts.forEach { account ->
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(account.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (account.email != null && account.email != account.name) {
+                                        Text(
+                                            account.email,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            },
+                            leadingIcon = { Icon(Icons.Filled.SwitchAccount, contentDescription = null) },
+                            onClick = { onSwitchAccount(account) }
+                        )
+                    }
+                    HorizontalDivider()
+                }
                 if (currentUser == null || currentUser.isAnonymous) {
                     DropdownMenuItem(
                         text = { Text(stringResource(Res.string.login_title)) },
@@ -220,6 +255,11 @@ private fun DrawerAccountHeader(
                             onClick = onResendVerificationClick
                         )
                     }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.account_add)) },
+                        leadingIcon = { Icon(Icons.Filled.PersonAdd, contentDescription = null) },
+                        onClick = onAddAccountClick
+                    )
                     DropdownMenuItem(
                         text = { Text(stringResource(Res.string.logout)) },
                         leadingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null) },
@@ -355,6 +395,10 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
     var showChangeEmailDialog by remember { mutableStateOf(false) }
     var showChangePasswordDialog by remember { mutableStateOf(false) }
     var showLogoutConfirmDialog by remember { mutableStateOf(false) }
+    /** Login aberto por "Adicionar outra conta" (fechar sem entrar volta para a conta anterior). */
+    var addingAccount by remember { mutableStateOf(false) }
+    val savedAccounts by viewModel.savedAccounts.collectAsState()
+    val accountGroupCount = viewModel.allGroupConfigs.collectAsState().value.size
     var showDeleteAccountConfirmDialog by remember { mutableStateOf(false) }
     var showAccountMenu by remember { mutableStateOf(false) }
     var playerToDelete by remember { mutableStateOf<Player?>(null) }
@@ -1016,7 +1060,11 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
     )
     if (showLoginDialog) LoginDialog(
         inProgress = authInProgress,
-        onDismiss = { showLoginDialog = false },
+        onDismiss = {
+            showLoginDialog = false
+            // Fechou sem entrar com a nova conta: volta para a conta de antes (sem efeito se entrou).
+            if (addingAccount) { addingAccount = false; viewModel.cancelNewAccountLogin() }
+        },
         onConfirm = { email, password, onResult ->
             viewModel.signInWithEmail(
                 email,
@@ -1035,7 +1083,10 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
     )
     if (showSignUpDialog) SignUpDialog(
         inProgress = authInProgress,
-        onDismiss = { showSignUpDialog = false },
+        onDismiss = {
+            showSignUpDialog = false
+            if (addingAccount) { addingAccount = false; viewModel.cancelNewAccountLogin() }
+        },
         onConfirm = { email, password, fullName, nickname, birthDate, onResult ->
             viewModel.signUpWithEmail(email, password, fullName, nickname, birthDate, onResult)
         },
@@ -1138,6 +1189,18 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
                             },
                             onEditProfileClick = {
                                 accountMenuExpanded = false; showEditProfileDialog = true
+                            },
+                            savedAccounts = savedAccounts,
+                            onSwitchAccount = { account ->
+                                accountMenuExpanded = false
+                                addingAccount = false
+                                viewModel.switchAccount(account.id)
+                            },
+                            onAddAccountClick = {
+                                accountMenuExpanded = false
+                                addingAccount = true
+                                viewModel.prepareNewAccountLogin()
+                                showLoginDialog = true
                             },
                             onResendVerificationClick = {
                                 accountMenuExpanded = false
@@ -1609,6 +1672,7 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
             }
         )
         if (showLogoutConfirmDialog) LogoutConfirmDialog(
+            localGroupCount = accountGroupCount,
             onDismiss = { showLogoutConfirmDialog = false },
             onConfirm = { showLogoutConfirmDialog = false; viewModel.signOut() }
         )
@@ -1628,6 +1692,7 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
         )
         if (showDeleteAccountConfirmDialog) DeleteAccountConfirmDialog(
             inProgress = authInProgress,
+            localGroupCount = accountGroupCount,
             onDismiss = { showDeleteAccountConfirmDialog = false },
             onConfirm = {
                 viewModel.deleteAccount { error ->
