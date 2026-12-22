@@ -1,0 +1,24 @@
+<pt-BR>
+Correções:
+• Ao trocar de conta, a lista mostra só os grupos da conta escolhida
+• O selo Premium aparece só na conta que tem o plano
+• Tocar num jogador em Histórico → Jogadores abre a evolução do Elo mesmo com "Mostrar Elo" desligado
+• Acompanhar um grupo como espectador não fica mais carregando sem parar
+• Pequenas melhorias de estabilidade
+</pt-BR>
+<en-US>
+Fixes:
+• When you switch accounts, the list shows only that account's groups
+• The Premium badge shows only on the account that has the plan
+• Tapping a player in History → Players opens the Elo evolution even with "Show Elo" turned off
+• Following a group as a spectator no longer loads forever
+• Small stability improvements
+</en-US>
+<es-419>
+Correcciones:
+• Al cambiar de cuenta, la lista muestra solo los grupos de esa cuenta
+• El sello Premium aparece solo en la cuenta que tiene el plan
+• Tocar un jugador en Historial → Jugadores abre la evolución del Elo aunque "Mostrar Elo" esté desactivado
+• Seguir un grupo como espectador ya no se queda cargando sin fin
+• Pequeñas mejoras de estabilidad
+</es-419>

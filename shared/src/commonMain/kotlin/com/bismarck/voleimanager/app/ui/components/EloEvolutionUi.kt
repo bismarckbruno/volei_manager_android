@@ -476,7 +476,7 @@ private fun EloLineChart(evolution: EloEvolution, chart: EloChart, selected: Int
             if (alpha <= 0f) return@forEachIndexed
             val layout = axisLayouts[k]
             val centerX = gutterWidthPx + if (lastIndex == 0) chartWidth / 2 else chartWidth * index / lastIndex
-            val left = (centerX - layout.size.width / 2f).coerceIn(0f, size.width - layout.size.width)
+            val left = (centerX - layout.size.width / 2f).coerceIn(0f, (size.width - layout.size.width).coerceAtLeast(0f))
             drawText(layout, topLeft = Offset(left, 0f), alpha = alpha)
         }
     }

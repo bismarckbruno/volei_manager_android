@@ -32,6 +32,13 @@ class VoleiRepository(private val voleiDao: com.bismarck.voleimanager.app.data.V
             configs.filter { it.accountUid == uid }
         }
 
+    /** Nomes dos grupos de outras contas deste celular (escondidos da conta ativa). Jogadores,
+     *  partidas e Elo não guardam a conta, então quem monta listas a partir deles filtra por aqui. */
+    val otherAccountsGroupNames: Flow<Set<String>> =
+        combine(voleiDao.getAllGroupConfigsFlow(), _accountScope) { configs, uid ->
+            configs.filter { it.accountUid != uid }.map { it.groupName }.toSet()
+        }
+
     // --- ESTA LINHA CORRIGE O ERRO 'eloLogs' ---
     val eloLogs: Flow<List<com.bismarck.voleimanager.app.data.model.PlayerEloLog>> = voleiDao.getAllEloLogs()
     fun playersByGroup(groupName: String): Flow<List<com.bismarck.voleimanager.app.data.model.Player>> =

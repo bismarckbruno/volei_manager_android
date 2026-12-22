@@ -342,7 +342,8 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
     val showTelemetryConsentPrompt by viewModel.showTelemetryConsentPrompt.collectAsState()
     val postProfileOnboardingStage by viewModel.postProfileOnboardingStage.collectAsState()
     val currentUser by viewModel.currentUser.collectAsState()
-    val hasPremiumAccessGlobal by viewModel.hasPremiumAccess.collectAsState()
+    // Selo do cabeçalho: só a conta que tem o plano (não a compra da Play deste celular).
+    val accountHasPremium by viewModel.accountHasPremium.collectAsState()
     val authInProgress by viewModel.authInProgress.collectAsState()
     val groupConfig by viewModel.currentGroupConfig.collectAsState()
     val isSpectatorOfCurrentGroup by viewModel.isSpectatorOfCurrentGroup.collectAsState()
@@ -1171,7 +1172,7 @@ fun VoleiManagerApp(viewModel: VoleiViewModel, isDarkTheme: Boolean) {
                     DrawerAccountHeader(
                         currentUser = currentUser,
                             userProfileType = activeGroupRole,
-                            hasPremiumAccess = hasPremiumAccessGlobal,
+                            hasPremiumAccess = accountHasPremium,
                             menuExpanded = accountMenuExpanded,
                             onAvatarClick = { accountMenuExpanded = true },
                             onDismissMenu = { accountMenuExpanded = false },

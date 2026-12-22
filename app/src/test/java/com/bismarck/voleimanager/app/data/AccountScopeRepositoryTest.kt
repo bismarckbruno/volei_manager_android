@@ -34,6 +34,10 @@ class AccountScopeRepositoryTest {
         assertEquals(3, repo.getAllGroupNamesOnDevice().size)
         assertEquals(listOf("Antigo", "Da A"), repo.getGroupNamesOfAccount("A").sorted())
 
+        // Grupos das outras contas, para esconder das listas montadas a partir de jogadores/partidas.
+        repo.setAccountScope("A")
+        assertEquals(setOf("Da B"), repo.otherAccountsGroupNames.first())
+
         // Sem conta: só grupos sem dono.
         repo.setAccountScope(null)
         assertEquals(emptyList<String>(), repo.getAllGroupNames())

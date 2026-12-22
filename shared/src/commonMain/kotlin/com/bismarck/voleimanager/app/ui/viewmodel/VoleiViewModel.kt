@@ -757,8 +757,9 @@ class VoleiViewModel(
         _allHistory,
         players,
         _allEloLogs,
-        _allGroupConfigs
-    ) { history, allPlayers, allEloLogs, allConfigs ->
+        _allGroupConfigs,
+        repository.otherAccountsGroupNames
+    ) { history, allPlayers, allEloLogs, allConfigs, otherAccountsGroups ->
         val groupsWithDates = mutableMapOf<String, Long>()
 
         history.forEach { match ->
@@ -779,11 +780,13 @@ class VoleiViewModel(
         allGroups.addAll(history.map { it.groupName })
         allGroups.addAll(allEloLogs.map { it.groupName })
 
+        // Jogadores/partidas/Elo são de todas as contas do celular: some com os grupos das outras.
+        allGroups.removeAll(otherAccountsGroups)
         val groupsWithoutHistory = allGroups
             .filterNot { groupsWithDates.containsKey(it) }
             .sortedBy { it.lowercase() }
 
-        orderedByHistory + groupsWithoutHistory
+        orderedByHistory.filterNot { it in otherAccountsGroups } + groupsWithoutHistory
     }.stateIn(viewModelScope, screenDataSharing, emptyList())
 
     private val _historyDateFilter = MutableStateFlow<String?>(null)
@@ -892,6 +895,18 @@ class VoleiViewModel(
         combine(billing.activeProductIds, _accountPlanTier) { productIds, accountTier ->
             productIds.isNotEmpty() || accountTier != CloudPlanTier.NONE
         }.stateIn(viewModelScope, screenDataSharing, false)
+
+    /**
+     * Premium **da conta logada** (assinatura ou vitalício guardados nela), para o selo no
+     * cabeçalho da conta. Diferente de [hasPremiumAccess], não conta a compra da Play deste
+     * aparelho: ela é de uma conta só (a primeira que a vinculou, que passa a ter o plano), então
+     * não deve acender o selo das outras contas logadas no mesmo celular.
+     */
+    val accountHasPremium: StateFlow<Boolean> by lazy {
+        combine(_accountPlanTier, _debugPremiumOverride) { tier, debugOverride ->
+            tier != CloudPlanTier.NONE || (deviceInfo.isDebugBuild && debugOverride)
+        }.stateIn(viewModelScope, screenDataSharing, false)
+    }
 
     /**
      * Interruptor **apenas de debug** para simular uma assinatura premium ativa sem precisar de
@@ -2572,7 +2587,13 @@ class VoleiViewModel(
                     if (cloudGroupId == null || remoteRole == null || !active) flowOf(null) else cloudSync.observeLiveState(cloudGroupId)
                 }
                 .collect { state ->
-                    if (state == null) return@collect
+                    if (state == null) {
+                        // Primeira resposta da nuvem sem estado ao vivo (o organizador ainda não
+                        // publicou nada, ou a leitura falhou): encerra o carregamento e deixa a
+                        // tela mostrar "Aguardando início do jogo", em vez de girar para sempre.
+                        _isAwaitingInitialRemoteSync.value = false
+                        return@collect
+                    }
                     if (state.writerSessionId != null && state.writerSessionId == localSyncSessionId) return@collect
                     val config = _currentGroupConfig.value
                     if (config.cloudGroupId == null) return@collect

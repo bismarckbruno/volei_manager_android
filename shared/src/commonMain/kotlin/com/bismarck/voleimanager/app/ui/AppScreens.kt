@@ -615,8 +615,11 @@ fun HistoryScreen(
             onDismiss = { eloEvolutionPlayer = null }
         )
     }
+    // Tocar no jogador abre o gráfico mesmo com "Mostrar Elo" desligado (é uma preferência de
+    // exibição deste aparelho; antes o toque não fazia nada e parecia quebrado). Para o
+    // Espectador continua valendo o que o organizador liberou (allowEloSort).
     val openEloEvolution: ((HistoryPlayerInfo) -> Unit)? =
-        if (showElo && allowEloSort) ({ info -> eloEvolutionPlayer = info }) else null
+        if (allowEloSort) ({ info -> eloEvolutionPlayer = info }) else null
     val historyDate by viewModel.historyDateFilter.collectAsState()
     val availableDates = remember(groupHistory) {
         AppDateTime.sortHistoryDatesNewestFirst(groupHistory.map { it.date.split(" ")[0] }.distinct())
