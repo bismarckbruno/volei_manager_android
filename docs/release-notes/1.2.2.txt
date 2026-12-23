@@ -1,12 +1,3 @@
-<pt-BR>
-Correções:
-• Login com Google voltou a funcionar
-• Ao trocar de conta, a lista mostra só os grupos da conta escolhida
-• O selo Premium aparece só na conta que tem o plano
-• Tocar num jogador em Histórico → Jogadores abre a evolução do Elo mesmo com "Mostrar Elo" desligado
-• Acompanhar um grupo como espectador não fica mais carregando sem parar
-• Pequenas melhorias de estabilidade
-</pt-BR>
 <en-US>
 Fixes:
 • Sign in with Google works again
@@ -16,6 +7,42 @@ Fixes:
 • Following a group as a spectator no longer loads forever
 • Small stability improvements
 </en-US>
+<ar>
+إصلاحات:
+• تسجيل الدخول باستخدام Google يعمل من جديد
+• عند تبديل الحساب، تعرض القائمة مجموعات ذلك الحساب فقط
+• تظهر شارة بريميوم فقط على الحساب الذي لديه الخطة
+• النقر على لاعب في السجل يفتح تطور Elo حتى عند إخفاء Elo
+• متابعة مجموعة كمشاهد لم تعد تبقى في التحميل بلا نهاية
+• تحسينات صغيرة في الاستقرار
+</ar>
+<cs-CZ>
+Opravy:
+• Přihlášení přes Google opět funguje
+• Po přepnutí účtu seznam ukazuje jen skupiny daného účtu
+• Odznak Premium se zobrazí jen u účtu, který má tarif
+• Klepnutí na hráče v historii otevře vývoj Elo, i když je zobrazení Elo vypnuté
+• Sledování skupiny jako divák se už nenačítá donekonečna
+• Drobná zlepšení stability
+</cs-CZ>
+<da-DK>
+Rettelser:
+• Log ind med Google virker igen
+• Når du skifter konto, viser listen kun den kontos grupper
+• Premium-mærket vises kun på den konto, der har planen
+• Et tryk på en spiller i historikken åbner Elo-udviklingen, selv når Elo er skjult
+• At følge en gruppe som tilskuer indlæser ikke længere i det uendelige
+• Små forbedringer af stabiliteten
+</da-DK>
+<de-DE>
+Fehlerbehebungen:
+• Die Anmeldung mit Google funktioniert wieder
+• Beim Kontowechsel zeigt die Liste nur die Gruppen dieses Kontos
+• Das Premium-Abzeichen erscheint nur beim Konto, das den Plan hat
+• Ein Tipp auf einen Spieler im Verlauf öffnet die Elo-Entwicklung, auch wenn Elo ausgeblendet ist
+• Gruppen als Zuschauer verfolgen lädt nicht mehr endlos
+• Kleine Verbesserungen der Stabilität
+</de-DE>
 <es-419>
 Correcciones:
 • El inicio de sesión con Google vuelve a funcionar
@@ -25,3 +52,183 @@ Correcciones:
 • Seguir un grupo como espectador ya no se queda cargando sin fin
 • Pequeñas mejoras de estabilidad
 </es-419>
+<es-ES>
+Correcciones:
+• El inicio de sesión con Google vuelve a funcionar
+• Al cambiar de cuenta, la lista muestra solo los grupos de esa cuenta
+• El distintivo Premium aparece solo en la cuenta que tiene el plan
+• Tocar un jugador en Historial → Jugadores abre la evolución del Elo aunque "Mostrar Elo" esté desactivado
+• Seguir un grupo como espectador ya no se queda cargando indefinidamente
+• Pequeñas mejoras de estabilidad
+</es-ES>
+<fi-FI>
+Korjaukset:
+• Kirjautuminen Googlella toimii taas
+• Kun vaihdat tiliä, luettelo näyttää vain sen tilin ryhmät
+• Premium-merkki näkyy vain tilillä, jolla on tilaus
+• Pelaajan napauttaminen historiassa avaa Elo-kehityksen, vaikka Elo olisi piilotettu
+• Ryhmän seuraaminen katsojana ei enää lataa loputtomiin
+• Pieniä vakausparannuksia
+</fi-FI>
+<fr-FR>
+Corrections :
+• La connexion avec Google fonctionne à nouveau
+• Quand vous changez de compte, la liste n'affiche que les groupes de ce compte
+• Le badge Premium s'affiche uniquement sur le compte qui a l'abonnement
+• Toucher un joueur dans l'historique ouvre l'évolution de l'Elo, même si l'Elo est masqué
+• Suivre un groupe en tant que spectateur ne charge plus indéfiniment
+• Petites améliorations de stabilité
+</fr-FR>
+<hi-IN>
+सुधार:
+• Google से साइन इन फिर से काम करता है
+• खाता बदलने पर सूची में सिर्फ़ उसी खाते के ग्रुप दिखते हैं
+• Premium बैज सिर्फ़ उसी खाते पर दिखता है जिसके पास प्लान है
+• इतिहास में किसी खिलाड़ी पर टैप करने से Elo का विकास खुलता है, भले ही Elo छिपा हो
+• दर्शक के रूप में ग्रुप फ़ॉलो करते समय अब अंतहीन लोडिंग नहीं होती
+• स्थिरता में छोटे सुधार
+</hi-IN>
+<hu-HU>
+Javítások:
+• Újra működik a Google-bejelentkezés
+• Fiókváltáskor a lista csak az adott fiók csoportjait mutatja
+• A Premium jelvény csak annál a fióknál látszik, amelyiknek van előfizetése
+• Egy játékosra koppintva az előzményekben megnyílik az Elo alakulása, akkor is, ha az Elo rejtett
+• Egy csoport nézőként való követése már nem töltődik a végtelenségig
+• Kisebb stabilitási javítások
+</hu-HU>
+<id>
+Perbaikan:
+• Masuk dengan Google berfungsi lagi
+• Saat berganti akun, daftar hanya menampilkan grup milik akun tersebut
+• Lencana Premium hanya muncul di akun yang memiliki paket
+• Mengetuk pemain di riwayat membuka perkembangan Elo meski tampilan Elo dimatikan
+• Mengikuti grup sebagai penonton tidak lagi memuat tanpa henti
+• Peningkatan kecil pada stabilitas
+</id>
+<it-IT>
+Correzioni:
+• L'accesso con Google funziona di nuovo
+• Quando cambi account, l'elenco mostra solo i gruppi di quell'account
+• Il badge Premium appare solo sull'account che ha il piano
+• Toccando un giocatore nella cronologia si apre l'andamento dell'Elo, anche con l'Elo nascosto
+• Seguire un gruppo come spettatore non resta più in caricamento all'infinito
+• Piccoli miglioramenti di stabilità
+</it-IT>
+<iw-IL>
+תיקונים:
+• ההתחברות עם Google עובדת שוב
+• כשמחליפים חשבון, הרשימה מציגה רק את הקבוצות של אותו חשבון
+• תג הפרימיום מופיע רק בחשבון שיש לו את המנוי
+• הקשה על שחקן בהיסטוריה פותחת את התפתחות ה-Elo, גם כשה-Elo מוסתר
+• מעקב אחרי קבוצה כצופה כבר לא נתקע בטעינה אינסופית
+• שיפורים קטנים ביציבות
+</iw-IL>
+<no-NO>
+Rettelser:
+• Innlogging med Google fungerer igjen
+• Når du bytter konto, viser listen bare gruppene til den kontoen
+• Premium-merket vises bare på kontoen som har abonnementet
+• Et trykk på en spiller i historikken åpner Elo-utviklingen, selv når Elo er skjult
+• Å følge en gruppe som tilskuer laster ikke lenger i det uendelige
+• Små forbedringer av stabiliteten
+</no-NO>
+<pl-PL>
+Poprawki:
+• Logowanie przez Google znowu działa
+• Po zmianie konta lista pokazuje tylko grupy tego konta
+• Odznaka Premium pojawia się tylko na koncie, które ma plan
+• Dotknięcie gracza w historii otwiera wykres Elo, nawet gdy Elo jest ukryte
+• Obserwowanie grupy jako widz nie ładuje się już w nieskończoność
+• Drobne poprawki stabilności
+</pl-PL>
+<pt-BR>
+Correções:
+• Login com Google voltou a funcionar
+• Ao trocar de conta, a lista mostra só os grupos da conta escolhida
+• O selo Premium aparece só na conta que tem o plano
+• Tocar num jogador em Histórico → Jogadores abre a evolução do Elo mesmo com "Mostrar Elo" desligado
+• Acompanhar um grupo como espectador não fica mais carregando sem parar
+• Pequenas melhorias de estabilidade
+</pt-BR>
+<ro>
+Remedieri:
+• Conectarea cu Google funcționează din nou
+• Când schimbi contul, lista arată doar grupurile acelui cont
+• Insigna Premium apare doar pe contul care are abonamentul
+• Atingerea unui jucător în istoric deschide evoluția Elo, chiar dacă Elo este ascuns
+• Urmărirea unui grup ca spectator nu se mai încarcă la nesfârșit
+• Mici îmbunătățiri de stabilitate
+</ro>
+<ru-RU>
+Исправления:
+• Вход через Google снова работает
+• При смене аккаунта в списке видны только группы этого аккаунта
+• Значок Premium показывается только у аккаунта с подпиской
+• Нажатие на игрока в истории открывает динамику Elo, даже если Elo скрыт
+• Наблюдение за группой в роли зрителя больше не грузится бесконечно
+• Небольшие улучшения стабильности
+</ru-RU>
+<sk>
+Opravy:
+• Prihlásenie cez Google opäť funguje
+• Po prepnutí účtu zoznam zobrazuje len skupiny daného účtu
+• Odznak Premium sa zobrazí len pri účte, ktorý má predplatné
+• Ťuknutie na hráča v histórii otvorí vývoj Elo, aj keď je Elo skryté
+• Sledovanie skupiny ako divák sa už nenačítava donekonečna
+• Drobné zlepšenia stability
+</sk>
+<sv-SE>
+Rättningar:
+• Inloggning med Google fungerar igen
+• När du byter konto visar listan bara det kontots grupper
+• Premium-märket visas bara på kontot som har abonnemanget
+• Ett tryck på en spelare i historiken öppnar Elo-utvecklingen, även när Elo är dolt
+• Att följa en grupp som åskådare laddar inte längre i all oändlighet
+• Små stabilitetsförbättringar
+</sv-SE>
+<th>
+การแก้ไข:
+• ลงชื่อเข้าใช้ด้วย Google ได้อีกครั้ง
+• เมื่อสลับบัญชี รายการจะแสดงเฉพาะกลุ่มของบัญชีนั้น
+• ป้าย Premium จะแสดงเฉพาะบัญชีที่มีแพ็กเกจ
+• แตะผู้เล่นในประวัติเพื่อเปิดพัฒนาการ Elo ได้ แม้จะซ่อน Elo อยู่
+• การติดตามกลุ่มในฐานะผู้ชมไม่ค้างที่การโหลดอีกต่อไป
+• ปรับปรุงความเสถียรเล็กน้อย
+</th>
+<tr-TR>
+Düzeltmeler:
+• Google ile giriş yeniden çalışıyor
+• Hesap değiştirdiğinizde liste yalnızca o hesabın gruplarını gösterir
+• Premium rozeti yalnızca planı olan hesapta görünür
+• Geçmişte bir oyuncuya dokunmak, Elo gizli olsa bile Elo gelişimini açar
+• Bir grubu izleyici olarak takip etmek artık sonsuza kadar yüklenmiyor
+• Küçük kararlılık iyileştirmeleri
+</tr-TR>
+<uk>
+Виправлення:
+• Вхід через Google знову працює
+• Після зміни облікового запису список показує лише групи цього запису
+• Значок Premium показується лише в обліковому записі з підпискою
+• Натискання на гравця в історії відкриває динаміку Elo, навіть якщо Elo приховано
+• Стеження за групою як глядач більше не вантажиться нескінченно
+• Невеликі покращення стабільності
+</uk>
+<vi>
+Sửa lỗi:
+• Đăng nhập bằng Google đã hoạt động trở lại
+• Khi đổi tài khoản, danh sách chỉ hiện các nhóm của tài khoản đó
+• Huy hiệu Premium chỉ hiện ở tài khoản có gói
+• Chạm vào một người chơi trong lịch sử sẽ mở diễn biến Elo, kể cả khi Elo đang ẩn
+• Theo dõi nhóm với vai trò khán giả không còn tải mãi không dừng
+• Cải thiện nhỏ về độ ổn định
+</vi>
+<zh-CN>
+修复：
+• 使用 Google 登录恢复正常
+• 切换账号后，列表只显示该账号的小组
+• Premium 徽章只显示在拥有套餐的账号上
+• 在历史记录中点按球员即可打开 Elo 变化，即使已隐藏 Elo
+• 以观众身份关注小组时不再无限加载
+• 小幅提升稳定性
+</zh-CN>
